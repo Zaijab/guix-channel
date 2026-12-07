@@ -916,6 +916,7 @@ See `consult-grep' for details."
 		   ) ; list
 	     ) ; packages
    (init '((require 'ansi-color)
+	   ;; TODO: Change project-eshell C-x p e to eat-project instead.
 	   ;; magit binds C-x g by default
 	   (use-package diff-hl
 			:demand t
