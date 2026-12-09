@@ -260,13 +260,16 @@ theta number of a graph.")
        (snippet
         #~(begin
             (delete-file-recursively "old")
-            (for-each delete-file (find-files "." "\\.(exe|pdf)$"))))))
+            (for-each delete-file
+                      (find-files "." "\\.(exe|pdf)$"))))))
     (build-system gnu-build-system)
     (arguments
      (list
       #:make-flags
-      #~(list (string-append "CC=" #$(cxx-for-target))
-              (string-append "LD=" #$(cxx-for-target)))
+      #~(list (string-append "CC="
+                             #$(cxx-for-target))
+              (string-append "LD="
+                             #$(cxx-for-target)))
       #:phases
       #~(modify-phases %standard-phases
           (delete 'configure)
