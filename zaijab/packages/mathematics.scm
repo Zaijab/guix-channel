@@ -205,7 +205,8 @@ using the Aberth iteration with guaranteed inclusion radii.")
       #:make-flags
       ;; Replace the upstream flags, which use -march=native, -Ofast and
       ;; static linking.
-      #~(list (string-append "CC=" #$(cc-for-target))
+      #~(list (string-append "CC="
+                             #$(cc-for-target))
               (string-append "CFLAGS=-O2 -fopenmp -ansi -Wall -DBIT64"
                              " -DUSEOPENMP -DSETNUMTHREADS -DUSESIGTERM"
                              " -DUSEGETTIME -I../include")
@@ -223,10 +224,12 @@ using the Aberth iteration with guaranteed inclusion radii.")
           (replace 'install
             (lambda _
               (for-each (lambda (program)
-                          (install-file program (string-append #$output "/bin")))
+                          (install-file program
+                                        (string-append #$output "/bin")))
                         '("solver/csdp" "theta/theta" "theta/graphtoprob"
                           "theta/complement" "theta/rand_graph"))
-              (install-file "lib/libsdp.a" (string-append #$output "/lib"))
+              (install-file "lib/libsdp.a"
+                            (string-append #$output "/lib"))
               (copy-recursively "include"
                                 (string-append #$output "/include/csdp")))))))
     (inputs (list lapack openblas))
