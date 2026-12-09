@@ -415,6 +415,32 @@ tropical varieties.")
     ;; license version 2 or 3 as desired"
     (license license:gpl2)))
 
+(define-public palp/dimensions
+  (package/inherit palp
+    (arguments
+     (substitute-keyword-arguments (package-arguments palp)
+       ((#:phases phases)
+        #~(modify-phases #$phases
+            (add-after 'install 'install-dimension-variants
+              (lambda* (#:key make-flags #:allow-other-keys)
+                ;; Like Debian and Homebrew, also install the programs built
+                ;; for polytopes of dimension up to 4, 5, 6 and 11.
+                (for-each
+                 (lambda (dimension)
+                   (let ((suffix (string-append "-" (number->string dimension)
+                                                "d.x")))
+                     (invoke "make" "cleanall")
+                     (apply invoke "make"
+                            (string-append "CFLAGS=-O3 -DPOLY_Dmax="
+                                           (number->string dimension))
+                            make-flags)
+                     (for-each (lambda (program)
+                                 (copy-file (string-append program ".x")
+                                            (string-append #$output "/bin/"
+                                                           program suffix)))
+                               '("class" "cws" "nef" "poly"))))
+                 '(4 5 6 11))))))))))
+
 (define-public macaulay2
   (package
     (name "macaulay2")
