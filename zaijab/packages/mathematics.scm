@@ -487,7 +487,11 @@ tropical varieties.")
       #:make-flags
       #~(list (string-append "SHELL="
                              #$(file-append bash-minimal "/bin/sh"))
-              "ArgumentMode=defaultMode - SetUlimit" "TLIMIT=unlimited")
+              "ArgumentMode=defaultMode - SetUlimit"
+              "TLIMIT=unlimited"
+              ;; Example output records timings, dates and the build
+              ;; machine's CPU and kernel, so it is not reproducible.
+              "IARGS=RunExamples => false")
       #:phases
       #~(modify-phases %standard-phases
           (add-after 'set-paths 'hide-gfortran-c++-headers
@@ -563,13 +567,13 @@ tropical varieties.")
                  "AC_SUBST(NODENAME,\"guix\")\n")
                 (("AC_SUBST\\(REL,.*")
                  "AC_SUBST(REL,\"unknown\")\n"))))
-          (add-before 'build 'prepare-examples
+          (add-before 'build 'set-up-environment
             (lambda _
-              ;; Some examples write to the home directory.
+              ;; Some packages write to the home directory.
               (setenv "HOME"
                       (string-append (getcwd) "/home"))
               (mkdir-p (getenv "HOME"))
-              ;; ForeignFunctions examples and tests dlopen these by name.
+              ;; ForeignFunctions tests dlopen these by name.
               (setenv "LD_LIBRARY_PATH"
                       (string-append #$(this-package-input "mpfr") "/lib:"
                                      #$(this-package-input "mpfi") "/lib"))))
