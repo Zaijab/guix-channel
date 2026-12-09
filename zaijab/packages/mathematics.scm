@@ -76,7 +76,8 @@ first-out order, and a memory pool for many allocations of a fixed size.")
     (build-system cmake-build-system)
     (arguments
      (list
-      #:configure-flags #~(list "-DBUILD_SHARED_LIBS=ON")))
+      #:configure-flags
+      #~(list "-DBUILD_SHARED_LIBS=ON")))
     (native-inputs (list googletest))
     ;; Installed headers include memtailor headers.
     (propagated-inputs (list memtailor))
