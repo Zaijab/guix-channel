@@ -2734,9 +2734,16 @@ it into the focused EXWM window by setting CLIPBOARD and synthesising C-v."
 									  XF86MonBrightnessDown
 									  XF86MonBrightnessUp)))
 
-			(setq exwm-input-global-keys (list (cons (kbd "M-x") 'execute-extended-command)
-							   (cons (kbd "M-o") 'ace-window)
-							   ))
+			(setq exwm-input-global-keys
+			      (list (cons (kbd "M-x") 'execute-extended-command)
+				    (cons (kbd "M-o") 'ace-window)
+				    (cons (kbd "<XF86AudioRaiseVolume>") 'alsamixer-up-volume)
+				    (cons (kbd "<XF86AudioLowerVolume>") 'alsamixer-down-volume)
+				    (cons (kbd "<XF86AudioMute>") 'alsamixer-toggle-mute)
+				    (cons (kbd "<XF86AudioPlay>") 'emms-pause)
+				    (cons (kbd "<XF86AudioNext>") 'emms-next)
+				    (cons (kbd "<XF86AudioPrev>") 'emms-previous)))
+			
 			(defun exwm-input-line-mode ()
 			  "Set exwm window to line-mode and show mode line"
 			  (call-interactively 'exwm-input-grab-keyboard)

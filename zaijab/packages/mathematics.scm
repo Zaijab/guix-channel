@@ -5,68 +5,180 @@
   #:use-module (guix build-system cmake)
   #:use-module (guix build-system gnu)
   #:use-module (guix gexp)
+  #:use-module (guix utils)
   #:use-module (gnu packages)
   #:use-module (gnu packages algebra)
   #:use-module (gnu packages autotools)
-  #:use-module (gnu packages m4)
   #:use-module (gnu packages base)
+  #:use-module (gnu packages bash)
   #:use-module (gnu packages bdw-gc)
   #:use-module (gnu packages bison)
   #:use-module (gnu packages boost)
-  #:use-module (gnu packages build-tools)
-  #:use-module (gnu packages cmake)
-  #:use-module (gnu packages tex)
   #:use-module (gnu packages check)
-  #:use-module (gnu packages commencement)
+  #:use-module (gnu packages compiler-tools)
   #:use-module (gnu packages compression)
-  #:use-module (gnu packages cpp)
-  #:use-module (gnu packages databases)
   #:use-module (gnu packages dbm)
-  #:use-module (gnu packages documentation)
-  #:use-module (gnu packages flex)
   #:use-module (gnu packages gcc)
   #:use-module (gnu packages libffi)
-  #:use-module (gnu packages linux)
   #:use-module (gnu packages maths)
   #:use-module (gnu packages multiprecision)
   #:use-module (gnu packages ncurses)
-  #:use-module (gnu packages ninja)
-  #:use-module (gnu packages parallel)
-  #:use-module (gnu packages perl)
   #:use-module (gnu packages pkg-config)
   #:use-module (gnu packages python)
   #:use-module (gnu packages readline)
-  #:use-module (gnu packages shells)
   #:use-module (gnu packages tbb)
   #:use-module (gnu packages texinfo)
+  #:use-module (gnu packages web)
   #:use-module (gnu packages xml)
-  #:use-module (gnu packages bash)
   #:use-module ((guix licenses) #:prefix license:))
+
+(define-public memtailor
+  (package
+    (name "memtailor")
+    (version "1.5")
+    (source
+     (origin
+       (method git-fetch)
+       (uri (git-reference
+             (url "https://github.com/Macaulay2/memtailor")
+             (commit (string-append "v" version))))
+       (file-name (git-file-name name version))
+       (sha256
+        (base32 "09hklhkbf11m2v4yyblsgybfi7ilc5ymbyv93p6hmk8y5ldnrwbr"))))
+    (build-system cmake-build-system)
+    (arguments
+     (list
+      #:configure-flags #~(list "-DBUILD_SHARED_LIBS=ON")))
+    (native-inputs (list googletest))
+    (home-page "https://github.com/Macaulay2/memtailor")
+    (synopsis "C++ library of special purpose memory allocators")
+    (description
+     "Memtailor is a C++ library of special purpose memory allocators.  It
+offers an arena allocator, which allocates and frees memory in last-in
+first-out order, and a memory pool for many allocations of a fixed size.")
+    (license license:bsd-3)))
+
+(define-public mathic
+  (package
+    (name "mathic")
+    (version "1.7")
+    (source
+     (origin
+       (method git-fetch)
+       (uri (git-reference
+             (url "https://github.com/Macaulay2/mathic")
+             (commit (string-append "v" version))))
+       (file-name (git-file-name name version))
+       (sha256
+        (base32 "11m8sklkpc80fss6550fx2sq02ykd7chjyw79rc0i84k9blisvdp"))))
+    (build-system cmake-build-system)
+    (arguments
+     (list
+      #:configure-flags #~(list "-DBUILD_SHARED_LIBS=ON")))
+    (native-inputs (list googletest))
+    ;; Installed headers include memtailor headers.
+    (propagated-inputs (list memtailor))
+    (home-page "https://github.com/Macaulay2/mathic")
+    (synopsis "C++ data structures for Gröbner basis computation")
+    (description
+     "Mathic is a C++ library of data structures designed for use in Gröbner
+basis computation.  It includes data structures for ordering S-pairs,
+performing divisor queries and ordering polynomial terms during polynomial
+reduction.")
+    (license license:lgpl2.0+)))
+
+(define-public mathicgb
+  (package
+    (name "mathicgb")
+    (version "1.6")
+    (source
+     (origin
+       (method git-fetch)
+       (uri (git-reference
+             (url "https://github.com/Macaulay2/mathicgb")
+             (commit (string-append "v" version))))
+       (file-name (git-file-name name version))
+       (sha256
+        (base32 "0zb62qzbwci1f1ammchvvhhbj9w9jr14nbnvd5bf8ly3c40knxbm"))))
+    (build-system cmake-build-system)
+    (arguments
+     (list
+      #:configure-flags #~(list "-DBUILD_SHARED_LIBS=ON" "-Dwith_tbb=ON")))
+    (native-inputs (list googletest))
+    ;; Installed headers include mathic, memtailor and TBB headers, and
+    ;; mathicgb.pc lists them in Requires.
+    (propagated-inputs (list mathic memtailor tbb))
+    (home-page "https://github.com/Macaulay2/mathicgb")
+    (synopsis "Compute Gröbner bases and signature Gröbner bases")
+    (description
+     "Mathicgb is a library and a command-line program, @command{mgb}, for
+computing Gröbner bases and signature Gröbner bases of polynomial ideals.  It
+is built on the data structures of Mathic.")
+    (license license:gpl2+)))
+
+(define-public frobby
+  (package
+    (name "frobby")
+    (version "0.10.0")
+    (source
+     (origin
+       (method git-fetch)
+       (uri (git-reference
+             (url "https://github.com/Macaulay2/frobby")
+             (commit (string-append "v" version))))
+       (file-name (git-file-name name version))
+       (sha256
+        (base32 "0fmz5v8nwkhirrzzdizvzjhz1gh97fcixphcndsbsfa3mkf4c414"))))
+    (build-system gnu-build-system)
+    (arguments
+     (list
+      #:configure-flags #~(list "--disable-static")
+      ;; Also run the split_* test groups, which are skipped by default.
+      #:make-flags #~(list "TEST_LEVEL=full")))
+    (native-inputs (list autoconf automake libtool))
+    ;; frobby.h includes gmp.h.
+    (propagated-inputs (list gmp))
+    (home-page "https://github.com/Macaulay2/frobby")
+    (synopsis "Computations with monomial ideals")
+    (description
+     "Frobby is a library and a command-line program for computations with
+monomial ideals.  It computes Euler characteristics, Hilbert series, maximal
+standard monomials, primary, irreducible and Alexander dual decompositions,
+associated primes, and Frobenius numbers, and translates between the ideal
+formats of Macaulay2, Singular, CoCoA4, Monos and 4ti2.")
+    (license license:gpl2+)))
 
 (define-public mpsolve
   (package
     (name "mpsolve")
-    (version "3.2.1")
+    (version "3.2.3")
     (source
      (origin
        (method url-fetch)
-       (uri "https://macaulay2.com/Downloads/OtherSourceCode/mpsolve-3.2.1.tar.gz")
+       (uri (string-append "https://numpi.dm.unipi.it/wp-content/uploads"
+                           "/2025/08/mpsolve-" version ".tar.bz2"))
        (sha256
-        (base32 "13p7a4fsx3gy8h6syw6gfb2jxcnrwkcvrgya4h7h4bmbx654449x"))))
-    
+        (base32 "0w9r1dwkz2hyanl6di3i3nh3a0vc65v3x476lmikny4cd6f26bhz"))
+       (modules '((guix build utils)))
+       ;; Regenerate the parser from yacc-parser.y.
+       (snippet #~(delete-file "src/libmps/monomial/yacc-parser.c"))))
     (build-system gnu-build-system)
     (arguments
      (list
-      #:phases
-      #~(modify-phases %standard-phases
-          (replace 'bootstrap
-            (lambda _ (invoke "autoreconf" "-fvi"))))))
-    
-    (native-inputs (list autoconf automake libtool pkg-config bison flex))
-    (inputs (list gmp mpfr))
+      #:configure-flags
+      #~(list "--disable-static"
+              "--disable-examples"
+              "--disable-ui"
+              "--disable-graphical-debugger"
+              "--disable-documentation")))
+    (native-inputs (list bison check flex pkg-config))
+    (inputs (list gmp))
     (home-page "https://numpi.dm.unipi.it/software/mpsolve")
     (synopsis "Multiprecision polynomial solver")
-    (description "MPSolve solves polynomials and secular equations with arbitrary precision.")
+    (description
+     "MPSolve is a C library and a command-line program for computing the
+roots of univariate polynomials and secular equations to arbitrary precision,
+using the Aberth iteration with guaranteed inclusion radii.")
     (license license:gpl3+)))
 
 (define-public csdp
@@ -75,33 +187,52 @@
     (version "6.2.0")
     (source
      (origin
-       (method url-fetch)
-       (uri "https://macaulay2.com/Downloads/OtherSourceCode/Csdp-6.2.0.tgz")
+       (method git-fetch)
+       (uri (git-reference
+             (url "https://github.com/coin-or/Csdp")
+             (commit (string-append "releases/" version))))
+       (file-name (git-file-name name version))
        (sha256
-        (base32 "0nsw0n55z8xsz029lwxv0hb92x5xzmrhbgfgblhfx0rlycajl83z"))))
-    
+        (base32 "08fs6vr9gcdybp3ixkbl9zvd9l92lgzf3alzvmzzlhhlv4wwc20f"))))
     (build-system gnu-build-system)
     (arguments
      (list
-      #:tests? #f
+      #:make-flags
+      ;; Replace the upstream flags, which use -march=native, -Ofast and
+      ;; static linking.
+      #~(list (string-append "CC=" #$(cc-for-target))
+              (string-append "CFLAGS=-O2 -fopenmp -ansi -Wall -DBIT64"
+                             " -DUSEOPENMP -DSETNUMTHREADS -DUSESIGTERM"
+                             " -DUSEGETTIME -I../include")
+              "LIBS=-L../lib -lsdp -llapack -lopenblas -lm")
+      #:test-target "unitTest"
       #:phases
       #~(modify-phases %standard-phases
           (delete 'configure)
-          (replace 'build
-            (lambda _
-              (invoke "make" 
-                      "CC=gcc"
-                      (string-append "LIBS=-L../lib -lsdp -L" #$(this-package-input "openblas") "/lib -lopenblas -lm")
-                      "CFLAGS=-O3 -fopenmp -ansi -Wall -DBIT64 -DUSEOPENMP -DSETNUMTHREADS -DUSESIGTERM -DUSEUSEGETTIME -I../include")))
+          (add-after 'check 'check-results
+            (lambda* (#:key tests? #:allow-other-keys)
+              ;; The unitTest target only writes the solver output.
+              (when tests?
+                (invoke "grep" "-q" "Success: SDP solved" "test/theta1.out")
+                (invoke "grep" "-q" "Success: SDP solved" "test/g50.out"))))
           (replace 'install
             (lambda _
-              (install-file "solver/csdp" (string-append #$output "/bin")))))))
-    
+              (for-each (lambda (program)
+                          (install-file program (string-append #$output "/bin")))
+                        '("solver/csdp" "theta/theta" "theta/graphtoprob"
+                          "theta/complement" "theta/rand_graph"))
+              (install-file "lib/libsdp.a" (string-append #$output "/lib"))
+              (copy-recursively "include"
+                                (string-append #$output "/include/csdp")))))))
     (inputs (list lapack openblas))
     (home-page "https://github.com/coin-or/Csdp")
     (synopsis "Semidefinite programming solver")
-    (description "CSDP solves semidefinite programming problems using interior-point methods.")
-    (license license:epl2.0)))
+    (description
+     "CSDP is a C library and a command-line program for solving semidefinite
+programming problems with a predictor-corrector variant of the primal-dual
+interior point method.  It also includes a program for computing the Lovász
+theta number of a graph.")
+    (license license:cpl1.0)))
 
 (define-public cohomcalg
   (package
@@ -109,31 +240,50 @@
     (version "0.32")
     (source
      (origin
-       (method url-fetch)
-       (uri "https://github.com/BenjaminJurke/cohomCalg/archive/refs/tags/v0.32.tar.gz")
+       (method git-fetch)
+       (uri (git-reference
+             (url "https://github.com/BenjaminJurke/cohomCalg")
+             (commit (string-append "v" version))))
+       (file-name (git-file-name name version))
        (sha256
-        (base32 "0hhfsk217g4kswjyzlvji2cy9aslpwwi860mnaa4f2hbkjwm4z1n"))))
-    
+        (base32 "0ffz71w2808jddy075wpfd74si5h220q35kqd2ij0khjpxyqlhpn"))
+       (modules '((guix build utils)))
+       ;; Remove pre-built Windows binaries and PDF files.
+       (snippet
+        #~(begin
+            (delete-file-recursively "old")
+            (for-each delete-file (find-files "." "\\.(exe|pdf)$"))))))
     (build-system gnu-build-system)
     (arguments
      (list
-      #:tests? #f
+      #:make-flags
+      #~(list (string-append "CC=" #$(cxx-for-target))
+              (string-append "LD=" #$(cxx-for-target)))
       #:phases
       #~(modify-phases %standard-phases
           (delete 'configure)
-          (replace 'build
-            (lambda _
-              (invoke "make" "-j" (number->string (parallel-job-count)))))
+          ;; There is no test suite; run the bundled example inputs.
+          (replace 'check
+            (lambda* (#:key tests? #:allow-other-keys)
+              (when tests?
+                (for-each (lambda (input)
+                            (invoke "bin/cohomcalg" input))
+                          ;; P31SU8.in takes days to compute.
+                          (delete "bin/P31SU8.in"
+                                  (find-files "bin" "\\.in$"))))))
           (replace 'install
             (lambda _
-              (mkdir-p (string-append #$output "/bin"))
-              (copy-recursively "bin" (string-append #$output "/bin")))))))
-    
-    (native-inputs (list gcc-toolchain gnu-make))
+              (install-file "bin/cohomcalg"
+                            (string-append #$output "/bin")))))))
     (home-page "https://github.com/BenjaminJurke/cohomCalg")
-    (synopsis "Cohomology calculation program for line bundle cohomologies")
-    (description "cohomCalg computes line bundle valued cohomology classes on toric varieties.")
-    (license license:gpl3+)))
+    (synopsis "Compute sheaf cohomology of line bundles on toric varieties")
+    (description
+     "cohomCalg computes the dimensions of sheaf cohomology groups of
+holomorphic line bundles on toric varieties, using the algorithm of Blumenhagen,
+Jurke, Rahn and Roschy.")
+    ;; cohomCalg is GPLv3; the bundled, modified copy of PolyLib (which cannot
+    ;; be replaced by an unmodified PolyLib) is GPLv3+.
+    (license (list license:gpl3 license:gpl3+))))
 
 (define-public topcom
   (package
@@ -142,216 +292,312 @@
     (source
      (origin
        (method url-fetch)
-       (uri (string-append
-	     "https://www.wm.uni-bayreuth.de/de/team/rambau_joerg/TOPCOM-Downloads/TOPCOM-1_1_2.tgz"))
+       (uri (string-append "https://www.wm.uni-bayreuth.de/de/team/rambau_joerg"
+                           "/TOPCOM-Downloads/TOPCOM-"
+                           (string-join (string-split version #\.) "_")
+                           ".tgz"))
        (sha256
-        (base32 "1dla6za9l8s97cl1932dk3rbcpgfiln8zagy85j0axjvxra0gcag"))))
+        (base32 "1dla6za9l8s97cl1932dk3rbcpgfiln8zagy85j0axjvxra0gcag"))
+       (modules '((guix build utils)))
+       ;; Remove the bundled tarballs of GMP, cddlib and QSopt_ex and build
+       ;; against the system GMP and cddlib instead.
+       (snippet
+        #~(begin
+            (delete-file-recursively "external")
+            ;; Make the bootstrap phase regenerate configure.
+            (delete-file "configure")
+            (substitute* "configure.ac"
+              (("AC_SUBST\\(\\[AM_LDFLAGS\\].*") "")
+              (("^make -C external.*") ""))
+            (substitute* "Makefile.am"
+              (("^EXTRA_DIST.*") ""))
+            (substitute* '("lib-src/Makefile.am" "lib-src-reg/Makefile.am"
+                           "src/Makefile.am" "src-reg/Makefile.am"
+                           "wrap-gmp-gmpxx/Makefile.am")
+              (("-I\\.\\./external/include") "")
+              (("\\.\\./external/lib/libcddgmp\\.a") "-lcddgmp")
+              (("\\.\\./external/lib/libqsopt_ex\\.a") "-lqsopt_ex"))))))
     (build-system gnu-build-system)
     (arguments
      (list
+      #:configure-flags
+      #~(list (string-append "CPPFLAGS=-I"
+                             #$(this-package-input "cddlib")
+                             "/include/cddlib"))
       #:phases
       #~(modify-phases %standard-phases
-	  (add-after 'unpack 'patch-cddlib-makefiles
-	    (lambda _
-	      ;; Patch source Makefile.am files to use system cddlib
-	      (substitute* '("src-reg/Makefile.am" "src/Makefile.am")
-		(("\\.\\./external/lib/libcddgmp\\.a") "-lcddgmp"))))
-	  
-	  (add-after 'patch-cddlib-makefiles 'regenerate-build-system
-	    (lambda _
-	      ;; Regenerate autotools files to fix version mismatch
-	      (invoke "autoreconf" "-fiv")))
-	  
-	  (add-before 'configure 'add-cddlib-include
-	    (lambda* (#:key inputs #:allow-other-keys)
-	      (let ((cddlib-inc (assoc-ref inputs "cddlib")))
-		(setenv "CPPFLAGS"
-			(string-append "-I" cddlib-inc "/include/cddlib "
-				       "-I" cddlib-inc "/include "
-				       (or (getenv "CPPFLAGS") ""))))))
-	  )
-      ))
-    (native-inputs (list autoconf automake m4 cddlib))
-    (inputs (list gmp))
+          ;; There is no test suite; check two computations against the
+          ;; results shipped in examples/.
+          (replace 'check
+            (lambda* (#:key tests? #:allow-other-keys)
+              (when tests?
+                (with-output-to-file "cube_4.out"
+                  (lambda ()
+                    (invoke "src/cube" "4")))
+                (invoke "diff" "examples/cube_4.dat" "cube_4.out")
+                (with-input-from-file "examples/D2xD2.dat"
+                  (lambda ()
+                    (with-output-to-file "D2xD2.out"
+                      (lambda ()
+                        (invoke "src/points2nalltriangs" "--nosymmetries")))))
+                ;; examples/DkxDl.results lists 108 triangulations.
+                (let ((count (call-with-input-file "D2xD2.out" read)))
+                  (unless (eqv? count 108)
+                    (error "wrong number of triangulations" count)))))))))
+    (native-inputs (list autoconf automake))
+    (inputs (list cddlib gmp))
     (home-page "https://www.wm.uni-bayreuth.de/de/team/rambau_joerg/TOPCOM")
     (synopsis "Triangulations of point configurations and oriented matroids")
     (description
-     "TOPCOM computes triangulations of point configurations and oriented matroids.")
+     "TOPCOM is a collection of programs for computing triangulations of
+point configurations and oriented matroids, flips between them, and their
+regularity.")
     (license license:gpl2+)))
+
+(define-public gfan-0.8
+  (package
+    (name "gfan")
+    (version "0.8beta")
+    (source
+     (origin
+       (method url-fetch)
+       (uri (string-append "https://users-math.au.dk/jensen/software"
+                           "/gfan/gfan" version ".tar.gz"))
+       (sha256
+        (base32 "1vmvrrrylmqrkls3fq0dp7vxa3wz85fwyyzknj7hzi8pygjq8y7s"))))
+    (build-system gnu-build-system)
+    (arguments
+     (list
+      #:make-flags
+      #~(list (string-append "PREFIX=" #$output)
+              (string-append "CC=" #$(cc-for-target))
+              (string-append "CXX=" #$(cxx-for-target))
+              ;; Do not build with -march=native.
+              "VECTORISE="
+              ;; The default adds -L/usr/local.
+              "CDD_LINKOPTIONS=-lcddgmp")
+      #:phases
+      #~(modify-phases %standard-phases
+          (delete 'configure)
+          ;; cddlib installs its headers under cddlib/, not cdd/.
+          (add-after 'unpack 'fix-cdd-reference
+            (lambda _
+              (substitute* '("src/lp_cdd.cpp"
+                             "src/gfanlib_zcone.cpp"
+                             "src/app_librarytest.cpp")
+                (("#include \"cdd/") "#include \"cddlib/")))))))
+    (inputs (list cddlib gmp tbb))
+    (home-page "https://users-math.au.dk/jensen/software/gfan/gfan.html")
+    (synopsis "Compute Gröbner fans and tropical varieties")
+    (description "Gfan is a software package for computing Gröbner fans and
+tropical varieties.")
+    ;; homepage/gfan.html: "Gfan is distributed under the terms of the GPL
+    ;; license version 2 or 3 as desired"
+    (license license:gpl2)))
 
 (define-public macaulay2
   (package
     (name "macaulay2")
-    (version "1.25.06")
+    (version "1.26.11")
     (source
      (origin
        (method git-fetch)
        (uri (git-reference
-              (url "https://github.com/Macaulay2/M2.git")
-              (commit "6fe351dcfe733f2a525d361d8585f9f2375e264d")
-              (recursive? #t)))
+             (url "https://github.com/Macaulay2/M2")
+             (commit (string-append "release-" version))))
        (file-name (git-file-name name version))
        (sha256
-        (base32 "1960sa9936s37nassa7cz004ailx24iw9ckbn583i45xi6hl73pr"))))
-
-    (build-system cmake-build-system)
-    
+        (base32 "0z8flhcrrrf3f7qg58myrd8arywf6s9mrbrsbk89b0pkdwi5xj63"))
+       (modules '((guix build utils)))
+       ;; Remove bundled, minified JavaScript, CSS and fonts, and two
+       ;; unused PDF files.
+       (snippet
+        #~(with-directory-excursion "M2/Macaulay2/packages"
+            (for-each delete-file-recursively
+                      '("Style/katex"
+                        "Style/lunr.min.js"
+                        "Style/prism.js"
+                        "Style/prism.js.LICENSE.txt"
+                        "Visualize/fonts"
+                        "Visualize/js"
+                        "MergeTeX/ex.pdf"
+                        "MergeTeX/ex-parsed.pdf"))))))
+    (build-system gnu-build-system)
     (arguments
      (list
-      #:tests? #f
-      
       #:configure-flags
-      #~(list 
-	 "-GNinja"
-	 "-DPARALLEL_JOBS=1"
-	 "-DCMAKE_BUILD_TYPE=Release"
-	 "-DCMAKE_CXX_FLAGS=-O1 -g0 -DNDEBUG"
-	 (string-append "-DREADLINE_INCLUDE_DIR=" 
-			#$(this-package-input "readline") "/include")
-	 "-DCONFIGURE_COMMAND=${CONFIGURE_COMMAND};--disable-documentation")
-
+      #~(list "--with-system-libs"
+              "--with-fplll"
+              ;; Fail instead of downloading or building bundled libraries.
+              "--disable-download"
+              "--disable-building"
+              ;; The HTML documentation needs the bundled JavaScript.
+              "--enable-documentation=info"
+              ;; There is no /etc/os-release in the build environment.
+              "--with-issue=Guix"
+              (string-append "--with-boost-libdir="
+                             #$(this-package-input "boost") "/lib")
+              (string-append "CPPFLAGS=-I"
+                             #$(this-package-input "cddlib")
+                             "/include/cddlib"))
+      #:make-flags
+      #~(list (string-append "SHELL=" #$(file-append bash-minimal "/bin/sh"))
+              "ArgumentMode=defaultMode - SetUlimit"
+              "TLIMIT=unlimited")
       #:phases
       #~(modify-phases %standard-phases
-
-	  (add-before 'build 'fix-shebangs-and-shell
-	    (lambda _
-	      (setenv "SHELL" (string-append #$bash-minimal "/bin/bash"))
-
-	      (substitute* "build.ninja"
-		(("autoreconf -vif &&")
-		 (string-append
-		  "autoreconf -vif && "
-		  "sed -i '1s|^#!.*|#!" #$(file-append bash-minimal "/bin/bash") "|' configure && "
-		  "sed -i 's|/bin/sh|" #$(file-append bash-minimal "/bin/bash") "|g' configure &&")))))
-
-	  (add-before 'build 'force-make-shell
-	    (lambda _
-	      (setenv "MAKEFLAGS"
-		      (string-append "SHELL=" #$bash-minimal "/bin/bash"))))
-
-          (add-after 'unpack 'enter-m2-directory
+          (add-after 'set-paths 'hide-gfortran-c++-headers
+            (lambda _
+              ;; gfortran's libstdc++ headers shadow glibc's <fenv.h>.
+              (setenv "CPLUS_INCLUDE_PATH"
+                      (string-join
+                       (delete #$(file-append
+                                  (this-package-native-input "gfortran")
+                                  "/include/c++")
+                               (string-split (getenv "CPLUS_INCLUDE_PATH")
+                                             #\:))
+                       ":"))))
+          (add-after 'unpack 'chdir
             (lambda _
               (chdir "M2")))
-          
-          (add-after 'enter-m2-directory 'setup-build-directory
+          (add-after 'chdir 'unpack-emacs-mode
             (lambda _
-              (mkdir-p "BUILD/build")
-              (chdir "BUILD/build")))
-          
-	  (add-after 'setup-build-directory 'setup-external-sources
-	    (lambda* (#:key inputs #:allow-other-keys)
-	      (mkdir-p "../tarfiles")
-	      (let ((nauty-source (assoc-ref inputs "nauty-source"))
-		    (gfan-source (assoc-ref inputs "gfan-source")))
-		(when nauty-source
-		  (copy-file nauty-source "../tarfiles/nauty2_8_9.tar.gz"))
-		(when gfan-source
-		  (copy-file gfan-source "../tarfiles/gfan0.6.2.tar.gz")))))
-	  
-          (replace 'configure
-            (lambda* (#:key configure-flags #:allow-other-keys)
-              (apply invoke "cmake" "-S../.." "-B." configure-flags)))
-
-	  (replace 'build
-	    (lambda _
-	      (setenv "CheckDocumentation" "false")
-	      (setenv "IgnoreExampleErrors" "true")
-	      (setenv "RemakeAllDocumentation" "false")
-	      (setenv "RerunExamples" "false")
-	      
-	      (invoke "ninja" "build-libraries")
-	      (invoke "ninja" "M2-binary" "M2-core")
-	      (invoke "ninja" "build-programs")))
-
-	  (replace 'install
-	    (lambda* (#:key outputs #:allow-other-keys)
-	      (let* ((out (assoc-ref outputs "out"))
-		     (bin (string-append out "/bin"))
-		     (share (string-append out "/share"))
-		     (m2-root (string-append out "/x86_64-Linux-Linux-6.16.11"))
-		     (m2-bin (string-append m2-root "/bin/M2")))
-		(copy-recursively "usr-dist" out)
-		
-		(mkdir-p bin)
-		(call-with-output-file (string-append bin "/M2")
-		  (lambda (port)
-		    (format port "#!~a/bin/bash~%exec ~a \"$@\"~%"
-			    #$bash-minimal m2-bin)))
-		(chmod (string-append bin "/M2") #o555)
-		
-		(mkdir-p (string-append share "/emacs/site-lisp"))
-		(symlink (string-append out "/common/share/emacs/site-lisp/macaulay2")
-			 (string-append share "/emacs/site-lisp/macaulay2")))))
-	  
-	  )))
-
+              (copy-recursively
+               #$(origin
+                   (method git-fetch)
+                   (uri (git-reference
+                         (url "https://github.com/Macaulay2/M2-emacs")
+                         (commit "aeac7105993337648eae572d2f8fbec3d4aeeaca")))
+                   (file-name (git-file-name "M2-emacs" version))
+                   (sha256
+                    (base32
+                     "0y0l4yiyjxxnvxqs22bwzi1dmfwrvhg79522hjk9gp69axq71w58")))
+               "Macaulay2/editors/emacs")
+              ;; These are regenerated with the newly built M2.
+              (with-directory-excursion "Macaulay2/editors/emacs"
+                (for-each delete-file
+                          '("M2-symbols.el" "M2-emacs-help.txt"
+                            "M2-emacs.m2")))))
+          (add-after 'chdir 'patch-shell
+            (lambda* (#:key inputs #:allow-other-keys)
+              (let ((sh (search-input-file inputs "bin/sh")))
+                ;; Used by openIn "!command" and friends.
+                (substitute* "Macaulay2/d/stdio.d"
+                  (("\"/bin/sh\",\"-c\"")
+                   (string-append "\"" sh "\",\"-c\"")))
+                ;; system(3) runs /bin/sh, which may not exist.
+                (substitute* "Macaulay2/d/scclib.c"
+                  (("^int system_run\\(M2_string command\\)\\{")
+                   (string-append
+                    "#include <errno.h>\n"
+                    "#include <spawn.h>\n"
+                    "#include <sys/wait.h>\n"
+                    "extern char **environ;\n"
+                    "static int run_shell(const char *c) {\n"
+                    "  pid_t pid; int status;\n"
+                    "  char *argv[] = {\"sh\", \"-c\", (char *) c, NULL};\n"
+                    "  if (posix_spawn(&pid, \"" sh "\", NULL, NULL, argv,"
+                    " environ) != 0) return -1;\n"
+                    "  while (waitpid(pid, &status, 0) == -1)\n"
+                    "    if (errno != EINTR) return -1;\n"
+                    "  return status;\n"
+                    "}\n"
+                    "int system_run(M2_string command){"))
+                  (("fix_status\\(system\\(c\\)\\)")
+                   "fix_status(run_shell(c))")))))
+          (add-after 'unpack-emacs-mode 'remove-build-machine-details
+            (lambda _
+              ;; version#"compile node name" and version#"operating system
+              ;; release" would record the host name and kernel release.
+              (substitute* "configure.ac"
+                (("AC_SUBST\\(NODENAME,.*")
+                 "AC_SUBST(NODENAME,\"guix\")\n")
+                (("AC_SUBST\\(REL,.*")
+                 "AC_SUBST(REL,\"unknown\")\n"))))
+          (add-after 'install 'install-programs
+            (lambda _
+              ;; Macaulay2 looks for external programs in its own
+              ;; libexec/Macaulay2/bin directory before PATH.
+              (let ((programs (string-append #$output "/libexec/Macaulay2/bin")))
+                (mkdir-p programs)
+                (for-each
+                 (lambda (directory)
+                   (for-each
+                    (lambda (file)
+                      (let ((link (string-append programs "/" (basename file))))
+                        (unless (file-exists? link)
+                          (symlink file link))))
+                    (find-files (string-append directory "/bin"))))
+                 (list #$@(map (lambda (program)
+                                 (this-package-input program))
+                               '("4ti2" "cohomcalg" "csdp" "gfan" "lrslib"
+                                 "msolve" "nauty" "normaliz" "palp"
+                                 "topcom")))))))
+          (add-after 'install-programs 'check-installed
+            (lambda _
+              (invoke (string-append #$output "/bin/M2")
+                      "-q" "--stop" "-e"
+                      (string-append
+                       "R = QQ[x,y,z]; "
+                       "assert(rank (res coker vars R)_3 == 1); "
+                       "exit 0")))))))
     (native-inputs
-     `(("bash-minimal" ,bash-minimal)
-       ("cmake" ,cmake)
-       ("ninja" ,ninja)
-       ("autoconf" ,autoconf)
-       ("automake" ,automake)
-       ("gcc-toolchain" ,gcc-toolchain)
-       ("gnu-make" ,gnu-make)
-       ("libtool" ,libtool)
-       ("pkg-config" ,pkg-config)
-       ("bison" ,bison)
-       ("python" ,python)
-       ("texlive-bin" ,texlive-bin)
-       ("cohomcalg" ,cohomcalg)
-       ("topcom" ,topcom)
-       ("nauty-source"
-	,(origin
-	   (method url-fetch)
-	   (uri "https://pallini.di.uniroma1.it/nauty2_8_9.tar.gz")
-	   (sha256
-            (base32 "1vn4abz498h8fbh27z0l5jrs4z04d693xklbb5mai5l7yhmv8yn9"))))
-       ("gfan-source"
-	,(origin
-	   (method url-fetch)
-	   (uri "https://users-math.au.dk/jensen/software/gfan/gfan0.6.2.tar.gz")
-	   (sha256
-	    (base32 "02pihqb1lb76a0xbfwjzs1cd6ay3ldfxsm8dvsbl6qs3vkjxax56"))))
-       ))
-    
+     (list autoconf
+           automake
+           bison
+           flex
+           gfortran
+           googletest
+           libtool
+           pkg-config
+           texinfo
+           which))
     (inputs
-     (list
-      singular
-      boost
-      gdbm
-      tbb
-      libffi
-      readline
-      gmp
-      libxml2
-      eigen
-      googletest
-      mpfr
-      ntl
-      glpk
-      mpfi
-      normaliz
-      libgc
-      lrslib
-      cddlib
-      4ti2
-      flint
-      fflas-ffpack
-      givaro
-      mpsolve
-      csdp
-      msolve
-      lapack
-      openblas))
+     (list 4ti2
+           bash-minimal
+           boost
+           cddlib
+           cohomcalg
+           csdp
+           eigen
+           fflas-ffpack
+           flint
+           fplll
+           frobby
+           gdbm
+           gfan-0.8
+           givaro
+           glpk
+           gmp
+           jansson
+           libffi
+           libgc
+           libxml2
+           lrslib
+           mathicgb
+           mpfi
+           mpfr
+           mpsolve
+           msolve
+           nauty
+           ncurses
+           normaliz
+           ntl
+           openblas
+           palp
+           python
+           readline
+           singular
+           tbb
+           topcom
+           xz
+           zlib))
     (home-page "https://macaulay2.com")
-    (synopsis "Software system for research in algebraic geometry and commutative algebra")
+    (synopsis "Software system for algebraic geometry and commutative algebra")
     (description
-     "Macaulay2 is a software system devoted to supporting research in
-algebraic geometry and commutative algebra.  This version uses the modern
-CMake build system and skips package installation for significantly faster
-build times while maintaining full mathematical functionality.  Features
-include Groebner bases and free resolutions of modules over polynomial rings,
-Ext, Tor, and local cohomology.")
+     "Macaulay2 is a software system for research in algebraic geometry and
+commutative algebra.  It computes Gröbner bases, free resolutions of modules
+over polynomial rings, Ext, Tor, local cohomology, and much more, and comes
+with a library of over 300 packages written in its own language.  This
+package includes an Emacs mode for running Macaulay2 sessions.")
     (license license:gpl2+)))
-
-macaulay2
