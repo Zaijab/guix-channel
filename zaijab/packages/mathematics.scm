@@ -386,9 +386,12 @@ regularity.")
     (arguments
      (list
       #:make-flags
-      #~(list (string-append "PREFIX=" #$output)
-              (string-append "CC=" #$(cc-for-target))
-              (string-append "CXX=" #$(cxx-for-target))
+      #~(list (string-append "PREFIX="
+                             #$output)
+              (string-append "CC="
+                             #$(cc-for-target))
+              (string-append "CXX="
+                             #$(cxx-for-target))
               ;; Do not build with -march=native.
               "VECTORISE="
               ;; The default adds -L/usr/local.
@@ -399,10 +402,10 @@ regularity.")
           ;; cddlib installs its headers under cddlib/, not cdd/.
           (add-after 'unpack 'fix-cdd-reference
             (lambda _
-              (substitute* '("src/lp_cdd.cpp"
-                             "src/gfanlib_zcone.cpp"
+              (substitute* '("src/lp_cdd.cpp" "src/gfanlib_zcone.cpp"
                              "src/app_librarytest.cpp")
-                (("#include \"cdd/") "#include \"cddlib/")))))))
+                (("#include \"cdd/")
+                 "#include \"cddlib/")))))))
     (inputs (list cddlib gmp tbb))
     (home-page "https://users-math.au.dk/jensen/software/gfan/gfan.html")
     (synopsis "Compute Gröbner fans and tropical varieties")
