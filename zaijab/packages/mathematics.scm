@@ -27,7 +27,6 @@
   #:use-module (gnu packages python)
   #:use-module (gnu packages readline)
   #:use-module (gnu packages tbb)
-  #:use-module (gnu packages texinfo)
   #:use-module (gnu packages time)
   #:use-module (gnu packages web)
   #:use-module (gnu packages xml)
@@ -476,8 +475,11 @@ tropical varieties.")
               ;; Fail instead of downloading or building bundled libraries.
               "--disable-download"
               "--disable-building"
-              ;; The HTML documentation needs the bundled JavaScript.
-              "--enable-documentation=info"
+              ;; Pre-built documentation embeds example output, which records
+              ;; timings, memory addresses and the build machine's CPU and
+              ;; kernel.  Without it, 'help' renders documentation and runs
+              ;; examples on demand.
+              "--disable-documentation"
               ;; There is no /etc/os-release in the build environment.
               "--with-issue=Guix"
               (string-append "--with-boost-libdir="
@@ -487,11 +489,7 @@ tropical varieties.")
       #:make-flags
       #~(list (string-append "SHELL="
                              #$(file-append bash-minimal "/bin/sh"))
-              "ArgumentMode=defaultMode - SetUlimit"
-              "TLIMIT=unlimited"
-              ;; Example output records timings, dates and the build
-              ;; machine's CPU and kernel, so it is not reproducible.
-              "IARGS=RunExamples => false")
+              "ArgumentMode=defaultMode - SetUlimit" "TLIMIT=unlimited")
       #:phases
       #~(modify-phases %standard-phases
           (add-after 'set-paths 'hide-gfortran-c++-headers
@@ -619,7 +617,6 @@ tropical varieties.")
                          googletest
                          libtool
                          pkg-config
-                         texinfo
                          time
                          which))
     (inputs (list 4ti2
