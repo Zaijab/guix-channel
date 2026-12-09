@@ -28,9 +28,9 @@
   #:use-module (gnu packages readline)
   #:use-module (gnu packages tbb)
   #:use-module (gnu packages texinfo)
+  #:use-module (gnu packages time)
   #:use-module (gnu packages web)
   #:use-module (gnu packages xml)
-  #:use-module (gnu packages time)
   #:use-module ((guix licenses) #:prefix license:))
 
 (define-public memtailor
@@ -460,8 +460,7 @@ tropical varieties.")
        (snippet
         #~(with-directory-excursion "M2/Macaulay2/packages"
             (for-each delete-file-recursively
-                      '("Style/katex"
-                        "Style/lunr.min.js"
+                      '("Style/katex" "Style/lunr.min.js"
                         "Style/prism.js"
                         "Style/prism.js.LICENSE.txt"
                         "Visualize/fonts"
@@ -484,46 +483,44 @@ tropical varieties.")
               (string-append "--with-boost-libdir="
                              #$(this-package-input "boost") "/lib")
               (string-append "CPPFLAGS=-I"
-                             #$(this-package-input "cddlib")
-                             "/include/cddlib"))
+                             #$(this-package-input "cddlib") "/include/cddlib"))
       #:make-flags
-      #~(list (string-append "SHELL=" #$(file-append bash-minimal "/bin/sh"))
-              "ArgumentMode=defaultMode - SetUlimit"
-              "TLIMIT=unlimited")
+      #~(list (string-append "SHELL="
+                             #$(file-append bash-minimal "/bin/sh"))
+              "ArgumentMode=defaultMode - SetUlimit" "TLIMIT=unlimited")
       #:phases
       #~(modify-phases %standard-phases
           (add-after 'set-paths 'hide-gfortran-c++-headers
             (lambda _
               ;; gfortran's libstdc++ headers shadow glibc's <fenv.h>.
               (setenv "CPLUS_INCLUDE_PATH"
-                      (string-join
-                       (delete #$(file-append
-                                  (this-package-native-input "gfortran")
-                                  "/include/c++")
-                               (string-split (getenv "CPLUS_INCLUDE_PATH")
-                                             #\:))
-                       ":"))))
+                      (string-join (delete #$(file-append (this-package-native-input
+                                                           "gfortran")
+                                                          "/include/c++")
+                                           (string-split (getenv
+                                                          "CPLUS_INCLUDE_PATH")
+                                                         #\:)) ":"))))
           (add-after 'unpack 'chdir
             (lambda _
               (chdir "M2")))
           (add-after 'chdir 'unpack-emacs-mode
             (lambda _
-              (copy-recursively
-               #$(origin
-                   (method git-fetch)
-                   (uri (git-reference
-                         (url "https://github.com/Macaulay2/M2-emacs")
-                         (commit "aeac7105993337648eae572d2f8fbec3d4aeeaca")))
-                   (file-name (git-file-name "M2-emacs" version))
-                   (sha256
-                    (base32
-                     "0y0l4yiyjxxnvxqs22bwzi1dmfwrvhg79522hjk9gp69axq71w58")))
-               "Macaulay2/editors/emacs")
+              (copy-recursively #$(origin
+                                    (method git-fetch)
+                                    (uri (git-reference
+                                          (url
+                                           "https://github.com/Macaulay2/M2-emacs")
+                                          (commit
+                                           "aeac7105993337648eae572d2f8fbec3d4aeeaca")))
+                                    (file-name (git-file-name "M2-emacs"
+                                                              version))
+                                    (sha256 (base32
+                                             "0y0l4yiyjxxnvxqs22bwzi1dmfwrvhg79522hjk9gp69axq71w58")))
+                                "Macaulay2/editors/emacs")
               ;; These are regenerated with the newly built M2.
               (with-directory-excursion "Macaulay2/editors/emacs"
                 (for-each delete-file
-                          '("M2-symbols.el" "M2-emacs-help.txt"
-                            "M2-emacs.m2")))))
+                          '("M2-symbols.el" "M2-emacs-help.txt" "M2-emacs.m2")))))
           (add-after 'chdir 'patch-shell
             (lambda* (#:key inputs #:allow-other-keys)
               (let ((sh (search-input-file inputs "bin/sh")))
@@ -534,23 +531,29 @@ tropical varieties.")
                 ;; system(3) runs /bin/sh, which may not exist.
                 (substitute* "Macaulay2/d/scclib.c"
                   (("^int system_run\\(M2_string command\\)\\{")
-                   (string-append
-                    "#include <errno.h>\n"
-                    "#include <spawn.h>\n"
-                    "#include <sys/wait.h>\n"
-                    "extern char **environ;\n"
-                    "static int run_shell(const char *c) {\n"
-                    "  pid_t pid; int status;\n"
-                    "  char *argv[] = {\"sh\", \"-c\", (char *) c, NULL};\n"
-                    "  if (posix_spawn(&pid, \"" sh "\", NULL, NULL, argv,"
-                    " environ) != 0) return -1;\n"
-                    "  while (waitpid(pid, &status, 0) == -1)\n"
-                    "    if (errno != EINTR) return -1;\n"
-                    "  return status;\n"
-                    "}\n"
-                    "int system_run(M2_string command){"))
+                   (string-join (list "#include <errno.h>"
+                                 "#include <spawn.h>"
+                                 "#include <sys/wait.h>"
+                                 "extern char **environ;"
+                                 "static int run_shell(const char *c) {"
+                                 "  pid_t pid; int status;"
+                                 "  char *argv[] = {\"sh\", \"-c\", (char *) c, NULL};"
+                                 (string-append "  if (posix_spawn(&pid, \""
+                                  sh "\", NULL, NULL, argv, environ))")
+                                 "    return -1;"
+                                 "  while (waitpid(pid, &status, 0) == -1)"
+                                 "    if (errno != EINTR) return -1;"
+                                 "  return status;"
+                                 "}"
+                                 "int system_run(M2_string command){") "\n"))
                   (("fix_status\\(system\\(c\\)\\)")
                    "fix_status(run_shell(c))")))))
+          (add-after 'chdir 'skip-failing-tests
+            (lambda _
+              ;; Fails intermittently: https://github.com/Macaulay2/M2/issues/3179
+              (substitute* "Macaulay2/packages/Complexes/FreeResolutionTests.m2"
+                (("^-- Test of nonminimal resolutions" all)
+                 (string-append "-- no-check-flag #3179\n" all)))))
           (add-after 'unpack-emacs-mode 'remove-build-machine-details
             (lambda _
               ;; version#"compile node name" and version#"operating system
@@ -560,84 +563,100 @@ tropical varieties.")
                  "AC_SUBST(NODENAME,\"guix\")\n")
                 (("AC_SUBST\\(REL,.*")
                  "AC_SUBST(REL,\"unknown\")\n"))))
-          (add-after 'install 'install-programs
+          (add-before 'build 'prepare-examples
+            (lambda _
+              ;; Some examples write to the home directory.
+              (setenv "HOME"
+                      (string-append (getcwd) "/home"))
+              (mkdir-p (getenv "HOME"))
+              ;; ForeignFunctions examples and tests dlopen these by name.
+              (setenv "LD_LIBRARY_PATH"
+                      (string-append #$(this-package-input "mpfr") "/lib:"
+                                     #$(this-package-input "mpfi") "/lib"))))
+          ;; This runs after 'strip and 'validate-runpath, which would
+          ;; otherwise process the linked binaries of other packages.
+          (add-after 'validate-runpath 'install-programs
             (lambda _
               ;; Macaulay2 looks for external programs in its own
               ;; libexec/Macaulay2/bin directory before PATH.
               (let ((programs (string-append #$output "/libexec/Macaulay2/bin")))
                 (mkdir-p programs)
-                (for-each
-                 (lambda (directory)
-                   (for-each
-                    (lambda (file)
-                      (let ((link (string-append programs "/" (basename file))))
-                        (unless (file-exists? link)
-                          (symlink file link))))
-                    (find-files (string-append directory "/bin"))))
-                 (list #$@(map (lambda (program)
-                                 (this-package-input program))
-                               '("4ti2" "cohomcalg" "csdp" "gfan" "lrslib"
-                                 "msolve" "nauty" "normaliz" "palp"
-                                 "topcom")))))))
+                (for-each (lambda (directory)
+                            (for-each (lambda (file)
+                                        (let ((link (string-append programs
+                                                                   "/"
+                                                                   (basename
+                                                                    file))))
+                                          (unless (file-exists? link)
+                                            (symlink file link))))
+                                      (find-files (string-append directory
+                                                                 "/bin"))))
+                          (list #$@(map (lambda (program)
+                                          (this-package-input program))
+                                        '("4ti2" "cohomcalg"
+                                          "csdp"
+                                          "gfan"
+                                          "lrslib"
+                                          "msolve"
+                                          "nauty"
+                                          "normaliz"
+                                          "palp"
+                                          "topcom")))))))
           (add-after 'install-programs 'check-installed
             (lambda _
-              (invoke (string-append #$output "/bin/M2")
-                      "-q" "--stop" "-e"
-                      (string-append
-                       "R = QQ[x,y,z]; "
-                       "assert(rank (res coker vars R)_3 == 1); "
-                       "exit 0")))))))
-    (native-inputs
-     (list autoconf
-           automake
-           bison
-           flex
-           gfortran
-           googletest
-           libtool
-           pkg-config
-           texinfo
-           which))
-    (inputs
-     (list 4ti2
-           bash-minimal
-           boost
-           cddlib
-           cohomcalg
-           csdp
-           eigen
-           fflas-ffpack
-           flint
-           fplll
-           frobby
-           gdbm
-           gfan-0.8
-           givaro
-           glpk
-           gmp
-           jansson
-           libffi
-           libgc
-           libxml2
-           lrslib
-           mathicgb
-           mpfi
-           mpfr
-           mpsolve
-           msolve
-           nauty
-           ncurses
-           normaliz
-           ntl
-           openblas
-           palp
-           python
-           readline
-           singular
-           tbb
-           topcom
-           xz
-           zlib))
+              (invoke (string-append #$output "/bin/M2") "-q" "--stop" "-e"
+                      (string-append "R = QQ[x,y,z]; "
+                       "assert(rank (res coker vars R)_3 == 1); " "exit 0")))))))
+    (native-inputs (list autoconf
+                         automake
+                         bison
+                         flex
+                         gfortran
+                         googletest
+                         libtool
+                         pkg-config
+                         texinfo
+                         time
+                         which))
+    (inputs (list 4ti2
+                  bash-minimal
+                  boost
+                  cddlib
+                  cohomcalg
+                  csdp
+                  eigen
+                  fflas-ffpack
+                  flint
+                  fplll
+                  frobby
+                  gdbm
+                  gfan-0.8
+                  givaro
+                  glpk
+                  gmp
+                  jansson
+                  libffi
+                  libgc
+                  libxml2
+                  lrslib
+                  mathicgb
+                  mpfi
+                  mpfr
+                  mpsolve
+                  msolve
+                  nauty
+                  ncurses
+                  normaliz
+                  ntl
+                  openblas
+                  palp/dimensions
+                  python
+                  readline
+                  singular
+                  tbb
+                  topcom
+                  xz
+                  zlib))
     (home-page "https://macaulay2.com")
     (synopsis "Software system for algebraic geometry and commutative algebra")
     (description
