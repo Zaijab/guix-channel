@@ -136,9 +136,11 @@ is built on the data structures of Mathic.")
     (build-system gnu-build-system)
     (arguments
      (list
-      #:configure-flags #~(list "--disable-static")
+      #:configure-flags
+      #~(list "--disable-static")
       ;; Also run the split_* test groups, which are skipped by default.
-      #:make-flags #~(list "TEST_LEVEL=full")))
+      #:make-flags
+      #~(list "TEST_LEVEL=full")))
     (native-inputs (list autoconf automake libtool))
     ;; frobby.h includes gmp.h.
     (propagated-inputs (list gmp))
