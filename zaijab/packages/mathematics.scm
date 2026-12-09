@@ -30,6 +30,7 @@
   #:use-module (gnu packages texinfo)
   #:use-module (gnu packages web)
   #:use-module (gnu packages xml)
+  #:use-module (gnu packages time)
   #:use-module ((guix licenses) #:prefix license:))
 
 (define-public memtailor
@@ -48,7 +49,8 @@
     (build-system cmake-build-system)
     (arguments
      (list
-      #:configure-flags #~(list "-DBUILD_SHARED_LIBS=ON")))
+      #:configure-flags
+      #~(list "-DBUILD_SHARED_LIBS=ON")))
     (native-inputs (list googletest))
     (home-page "https://github.com/Macaulay2/memtailor")
     (synopsis "C++ library of special purpose memory allocators")
