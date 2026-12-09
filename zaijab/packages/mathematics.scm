@@ -303,10 +303,10 @@ Jurke, Rahn and Roschy.")
     (source
      (origin
        (method url-fetch)
-       (uri (string-append "https://www.wm.uni-bayreuth.de/de/team/rambau_joerg"
-                           "/TOPCOM-Downloads/TOPCOM-"
-                           (string-join (string-split version #\.) "_")
-                           ".tgz"))
+       (uri (string-append
+             "https://www.wm.uni-bayreuth.de/de/team/rambau_joerg"
+             "/TOPCOM-Downloads/TOPCOM-"
+             (string-join (string-split version #\.) "_") ".tgz"))
        (sha256
         (base32 "1dla6za9l8s97cl1932dk3rbcpgfiln8zagy85j0axjvxra0gcag"))
        (modules '((guix build utils)))
@@ -318,23 +318,28 @@ Jurke, Rahn and Roschy.")
             ;; Make the bootstrap phase regenerate configure.
             (delete-file "configure")
             (substitute* "configure.ac"
-              (("AC_SUBST\\(\\[AM_LDFLAGS\\].*") "")
-              (("^make -C external.*") ""))
+              (("AC_SUBST\\(\\[AM_LDFLAGS\\].*")
+               "")
+              (("^make -C external.*")
+               ""))
             (substitute* "Makefile.am"
-              (("^EXTRA_DIST.*") ""))
+              (("^EXTRA_DIST.*")
+               ""))
             (substitute* '("lib-src/Makefile.am" "lib-src-reg/Makefile.am"
                            "src/Makefile.am" "src-reg/Makefile.am"
                            "wrap-gmp-gmpxx/Makefile.am")
-              (("-I\\.\\./external/include") "")
-              (("\\.\\./external/lib/libcddgmp\\.a") "-lcddgmp")
-              (("\\.\\./external/lib/libqsopt_ex\\.a") "-lqsopt_ex"))))))
+              (("-I\\.\\./external/include")
+               "")
+              (("\\.\\./external/lib/libcddgmp\\.a")
+               "-lcddgmp")
+              (("\\.\\./external/lib/libqsopt_ex\\.a")
+               "-lqsopt_ex"))))))
     (build-system gnu-build-system)
     (arguments
      (list
       #:configure-flags
       #~(list (string-append "CPPFLAGS=-I"
-                             #$(this-package-input "cddlib")
-                             "/include/cddlib"))
+                             #$(this-package-input "cddlib") "/include/cddlib"))
       #:phases
       #~(modify-phases %standard-phases
           ;; There is no test suite; check two computations against the
@@ -352,12 +357,13 @@ Jurke, Rahn and Roschy.")
                       (lambda ()
                         (invoke "src/points2nalltriangs" "--nosymmetries")))))
                 ;; examples/DkxDl.results lists 108 triangulations.
-                (let ((count (call-with-input-file "D2xD2.out" read)))
+                (let ((count (call-with-input-file "D2xD2.out"
+                               read)))
                   (unless (eqv? count 108)
                     (error "wrong number of triangulations" count)))))))))
     (native-inputs (list autoconf automake))
     (inputs (list cddlib gmp))
-    (home-page "https://www.wm.uni-bayreuth.de/de/team/rambau_joerg/TOPCOM")
+    (home-page "https://www.wm.uni-bayreuth.de/de/team/rambau_joerg/TOPCOM/")
     (synopsis "Triangulations of point configurations and oriented matroids")
     (description
      "TOPCOM is a collection of programs for computing triangulations of
