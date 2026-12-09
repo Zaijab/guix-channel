@@ -167,19 +167,18 @@ formats of Macaulay2, Singular, CoCoA4, Monos and 4ti2.")
         (base32 "0w9r1dwkz2hyanl6di3i3nh3a0vc65v3x476lmikny4cd6f26bhz"))
        (modules '((guix build utils)))
        ;; Regenerate the parser from yacc-parser.y.
-       (snippet #~(delete-file "src/libmps/monomial/yacc-parser.c"))))
+       (snippet
+        #~(delete-file "src/libmps/monomial/yacc-parser.c"))))
     (build-system gnu-build-system)
     (arguments
      (list
       #:configure-flags
-      #~(list "--disable-static"
-              "--disable-examples"
-              "--disable-ui"
-              "--disable-graphical-debugger"
-              "--disable-documentation")))
+      #~(list "--disable-static" "--disable-examples" "--disable-ui"
+              "--disable-graphical-debugger" "--disable-documentation")))
     (native-inputs (list bison check flex pkg-config))
     (inputs (list gmp))
-    (home-page "https://numpi.dm.unipi.it/software/mpsolve")
+    (home-page
+     "https://numpi.dm.unipi.it/scientific-computing-libraries/mpsolve/")
     (synopsis "Multiprecision polynomial solver")
     (description
      "MPSolve is a C library and a command-line program for computing the
