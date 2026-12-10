@@ -527,6 +527,11 @@ tropical varieties.")
           (add-after 'chdir 'patch-shell
             (lambda* (#:key inputs #:allow-other-keys)
               (let ((sh (search-input-file inputs "bin/sh")))
+                ;; The bin/M2 wrapper script runs dirname.
+                (substitute* "Macaulay2/bin/M2.in"
+                  (("`dirname ")
+                   (string-append "`"
+                                  (search-input-file inputs "bin/dirname") " ")))
                 ;; Used by openIn "!command" and friends.
                 (substitute* "Macaulay2/d/stdio.d"
                   (("\"/bin/sh\",\"-c\"")
@@ -612,7 +617,14 @@ tropical varieties.")
                                           "topcom")))))))
           (add-after 'install-programs 'check-installed
             (lambda _
-              (invoke (string-append #$output "/bin/M2") "-q" "--stop" "-e"
+              ;; An empty PATH catches commands the installed program
+              ;; would otherwise find in the build environment.
+              (invoke "env"
+                      "PATH="
+                      (string-append #$output "/bin/M2")
+                      "-q"
+                      "--stop"
+                      "-e"
                       (string-append "R = QQ[x,y,z]; "
                        "assert(rank (res coker vars R)_3 == 1); " "exit 0")))))))
     (native-inputs (list autoconf
@@ -630,6 +642,7 @@ tropical varieties.")
                   boost
                   cddlib
                   cohomcalg
+                  coreutils
                   csdp
                   eigen
                   fflas-ffpack
