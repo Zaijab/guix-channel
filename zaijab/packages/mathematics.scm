@@ -555,7 +555,12 @@ tropical varieties.")
               ;; Fails intermittently: https://github.com/Macaulay2/M2/issues/3179
               (substitute* "Macaulay2/packages/Complexes/FreeResolutionTests.m2"
                 (("^-- Test of nonminimal resolutions" all)
-                 (string-append "-- no-check-flag #3179\n" all)))))
+                 (string-append "-- no-check-flag #3179\n" all)))
+              ;; Without pre-built documentation, loading the documentation
+              ;; of every package exceeds the test's memory limit.
+              (substitute* "Macaulay2/tests/normal/release-checklist.m2"
+                (("^importFrom\\(Core, \"fetchRawDocumentation\"\\)" all)
+                 (string-append "end\n" all)))))
           (add-after 'unpack-emacs-mode 'remove-build-machine-details
             (lambda _
               ;; version#"compile node name" and version#"operating system
