@@ -555,9 +555,10 @@ on polyhedral cones and fans.")
               "ULIMIT_T=no"
               "ULIMIT_V=no"
               ;; Boost.Stacktrace runs addr2line for backtraces at run time.
+              ;; binutils is not an input, because its ld would then shadow
+              ;; the ld wrapper.
               (string-append "ADDR2LINE="
-                             #$(file-append (this-package-input "binutils")
-                                            "/bin/addr2line"))
+                             #$(file-append binutils "/bin/addr2line"))
               (string-append "--with-boost-libdir="
                              #$(this-package-input "boost") "/lib")
               (string-append "CPPFLAGS=-I"
@@ -720,7 +721,6 @@ on polyhedral cones and fans.")
                   bash-minimal
                   boost
                   cddlib
-                  binutils
                   cohomcalg
                   csdp
                   eigen
