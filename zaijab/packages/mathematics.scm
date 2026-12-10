@@ -477,7 +477,9 @@ tropical varieties.")
        (file-name (git-file-name name version))
        (sha256
         (base32 "0z8flhcrrrf3f7qg58myrd8arywf6s9mrbrsbk89b0pkdwi5xj63"))
-       (patches (list (local-file "patches/macaulay2-run-shell.patch")))
+       ;; In Guix proper this would be (search-patches ...).
+       (patches (list (search-path %load-path
+                       "zaijab/packages/patches/macaulay2-run-shell.patch")))
        (modules '((guix build utils)))
        ;; Remove bundled, minified JavaScript, CSS and fonts, and two
        ;; unused PDF files.  The Visualize package needs the webpack bundles
@@ -668,7 +670,7 @@ tropical varieties.")
                   boost
                   cddlib
                   cohomcalg
-                  coreutils
+                  coreutils-minimal
                   csdp
                   eigen
                   fflas-ffpack
