@@ -175,7 +175,8 @@ formats of Macaulay2, Singular, CoCoA4, Monos and 4ti2.")
       #~(list "--disable-static" "--disable-examples" "--disable-ui"
               "--disable-graphical-debugger" "--disable-documentation")))
     (native-inputs (list bison check flex pkg-config))
-    (inputs (list gmp))
+    ;; mps/mpc.h, included by mps/mps.h, includes gmp.h.
+    (propagated-inputs (list gmp))
     (home-page
      "https://numpi.dm.unipi.it/scientific-computing-libraries/mpsolve/")
     (synopsis "Multiprecision polynomial solver")
@@ -206,7 +207,8 @@ using the Aberth iteration with guaranteed inclusion radii.")
       ;; static linking.
       #~(list (string-append "CC="
                              #$(cc-for-target))
-              (string-append "CFLAGS=-O2 -fopenmp -ansi -Wall -DBIT64"
+              (string-append "CFLAGS=-O2 -fPIC -fopenmp -ansi -Wall"
+                             #$(if (target-64bit?) " -DBIT64" "")
                              " -DUSEOPENMP -DSETNUMTHREADS -DUSESIGTERM"
                              " -DUSEGETTIME -I../include")
               "LIBS=-L../lib -lsdp -llapack -lopenblas -lm")
@@ -272,7 +274,8 @@ theta number of a graph.")
       #:phases
       #~(modify-phases %standard-phases
           (delete 'configure)
-          ;; There is no test suite; run the bundled example inputs.
+          ;; There is no test suite.  As a smoke test, run the bundled
+          ;; example inputs; their expected output is not distributed.
           (replace 'check
             (lambda* (#:key tests? #:allow-other-keys)
               (when tests?
@@ -330,9 +333,7 @@ Jurke, Rahn and Roschy.")
               (("-I\\.\\./external/include")
                "")
               (("\\.\\./external/lib/libcddgmp\\.a")
-               "-lcddgmp")
-              (("\\.\\./external/lib/libqsopt_ex\\.a")
-               "-lqsopt_ex"))))))
+               "-lcddgmp"))))))
     (build-system gnu-build-system)
     (arguments
      (list
@@ -410,9 +411,8 @@ regularity.")
     (synopsis "Compute Gröbner fans and tropical varieties")
     (description "Gfan is a software package for computing Gröbner fans and
 tropical varieties.")
-    ;; homepage/gfan.html: "Gfan is distributed under the terms of the GPL
-    ;; license version 2 or 3 as desired"
-    (license license:gpl2)))
+    ;; LICENSE: "GNU GENERAL PUBLIC LICENSE" version 2 or any later version.
+    (license license:gpl2+)))
 
 (define-public palp/dimensions
   (package/inherit palp
@@ -464,9 +464,13 @@ tropical varieties.")
        (file-name (git-file-name name version))
        (sha256
         (base32 "0z8flhcrrrf3f7qg58myrd8arywf6s9mrbrsbk89b0pkdwi5xj63"))
+       (patches (list (local-file "patches/macaulay2-run-shell.patch")))
        (modules '((guix build utils)))
        ;; Remove bundled, minified JavaScript, CSS and fonts, and two
-       ;; unused PDF files.
+       ;; unused PDF files.  The Visualize package needs the webpack bundles
+       ;; in Visualize/js to display graphs in a web browser; they are built
+       ;; from npm packages that are not in Guix, so that feature is
+       ;; unavailable.
        (snippet
         #~(with-directory-excursion "M2/Macaulay2/packages"
             (for-each delete-file-recursively
@@ -500,12 +504,18 @@ tropical varieties.")
       #:make-flags
       #~(list (string-append "SHELL="
                              #$(file-append bash-minimal "/bin/sh"))
-              "ArgumentMode=defaultMode - SetUlimit" "TLIMIT=unlimited")
+              ;; Do not set per-test resource limits with ulimit; tests run
+              ;; in parallel and the defaults are too low for slow machines.
+              ;; The same settings as Debian.
+              "ArgumentMode=defaultMode - SetUlimit"
+              "TLIMIT=unlimited")
       #:phases
       #~(modify-phases %standard-phases
           (add-after 'set-paths 'hide-gfortran-c++-headers
             (lambda _
-              ;; gfortran's libstdc++ headers shadow glibc's <fenv.h>.
+              ;; configure requires a Fortran compiler (AC_PROG_FC), but
+              ;; gfortran's copy of the libstdc++ headers, placed before
+              ;; glibc's on CPLUS_INCLUDE_PATH, breaks <cfenv>.
               (setenv "CPLUS_INCLUDE_PATH"
                       (string-join (delete #$(file-append (this-package-native-input
                                                            "gfortran")
@@ -524,49 +534,45 @@ tropical varieties.")
               (with-directory-excursion "Macaulay2/editors/emacs"
                 (for-each delete-file
                           '("M2-symbols.el" "M2-emacs-help.txt" "M2-emacs.m2")))))
+          ;; substitute* does not fail when a pattern does not match, so
+          ;; each substitution below is followed by a check.
           (add-after 'chdir 'patch-shell
             (lambda* (#:key inputs #:allow-other-keys)
-              (let ((sh (search-input-file inputs "bin/sh")))
+              (let ((sh (search-input-file inputs "bin/sh"))
+                    (dirname (search-input-file inputs "bin/dirname")))
                 ;; The bin/M2 wrapper script runs dirname.
                 (substitute* "Macaulay2/bin/M2.in"
                   (("`dirname ")
-                   (string-append "`"
-                                  (search-input-file inputs "bin/dirname") " ")))
+                   (string-append "`" dirname " ")))
+                (invoke "grep" "-q" dirname "Macaulay2/bin/M2.in")
                 ;; Used by openIn "!command" and friends.
                 (substitute* "Macaulay2/d/stdio.d"
                   (("\"/bin/sh\",\"-c\"")
                    (string-append "\"" sh "\",\"-c\"")))
-                ;; system(3) runs /bin/sh, which may not exist.
+                (invoke "grep" "-q" sh "Macaulay2/d/stdio.d")
+                ;; Used by 'run'; see macaulay2-run-shell.patch.
                 (substitute* "Macaulay2/d/scclib.c"
-                  (("^int system_run\\(M2_string command\\)\\{")
-                   (string-join (list "#include <errno.h>"
-                                 "#include <spawn.h>"
-                                 "#include <sys/wait.h>"
-                                 "extern char **environ;"
-                                 "static int run_shell(const char *c) {"
-                                 "  pid_t pid; int status;"
-                                 "  char *argv[] = {\"sh\", \"-c\", (char *) c, NULL};"
-                                 (string-append "  if (posix_spawn(&pid, \""
-                                  sh "\", NULL, NULL, argv, environ))")
-                                 "    return -1;"
-                                 "  while (waitpid(pid, &status, 0) == -1)"
-                                 "    if (errno != EINTR) return -1;"
-                                 "  return status;"
-                                 "}"
-                                 "int system_run(M2_string command){") "\n"))
-                  (("fix_status\\(system\\(c\\)\\)")
-                   "fix_status(run_shell(c))")))))
+                  (("#define M2_SHELL \"/bin/sh\"")
+                   (string-append "#define M2_SHELL \"" sh "\"")))
+                (invoke "grep" "-q" sh "Macaulay2/d/scclib.c"))))
           (add-after 'chdir 'skip-failing-tests
             (lambda _
-              ;; Fails intermittently: https://github.com/Macaulay2/M2/issues/3179
+              ;; This test of nonminimal resolutions fails intermittently;
+              ;; Debian skips it too.
               (substitute* "Macaulay2/packages/Complexes/FreeResolutionTests.m2"
                 (("^-- Test of nonminimal resolutions" all)
-                 (string-append "-- no-check-flag #3179\n" all)))
+                 (string-append "-- no-check-flag (fails intermittently)\n"
+                                all)))
+              (invoke "grep" "-q" "no-check-flag (fails intermittently)"
+                      "Macaulay2/packages/Complexes/FreeResolutionTests.m2")
               ;; Without pre-built documentation, loading the documentation
-              ;; of every package exceeds the test's memory limit.
+              ;; of every package exceeds the test's memory limit, so stop
+              ;; the release checklist before that check, as Debian does.
               (substitute* "Macaulay2/tests/normal/release-checklist.m2"
                 (("^importFrom\\(Core, \"fetchRawDocumentation\"\\)" all)
-                 (string-append "end\n" all)))))
+                 (string-append "end\n" all)))
+              (invoke "grep" "-q" "^end$"
+                      "Macaulay2/tests/normal/release-checklist.m2")))
           (add-after 'unpack-emacs-mode 'remove-build-machine-details
             (lambda _
               ;; version#"compile node name" and version#"operating system
@@ -575,14 +581,18 @@ tropical varieties.")
                 (("AC_SUBST\\(NODENAME,.*")
                  "AC_SUBST(NODENAME,\"guix\")\n")
                 (("AC_SUBST\\(REL,.*")
-                 "AC_SUBST(REL,\"unknown\")\n"))))
+                 "AC_SUBST(REL,\"unknown\")\n"))
+              (invoke "grep" "-q" "AC_SUBST(NODENAME,\"guix\")" "configure.ac")
+              (invoke "grep" "-q" "AC_SUBST(REL,\"unknown\")" "configure.ac")))
           (add-before 'build 'set-up-environment
             (lambda _
               ;; Some packages write to the home directory.
               (setenv "HOME"
                       (string-append (getcwd) "/home"))
               (mkdir-p (getenv "HOME"))
-              ;; ForeignFunctions tests dlopen these by name.
+              ;; ForeignFunctions tests dlopen these by name.  At run time,
+              ;; users must likewise set LD_LIBRARY_PATH for libraries they
+              ;; open with openSharedLibrary.
               (setenv "LD_LIBRARY_PATH"
                       (string-append #$(this-package-input "mpfr") "/lib:"
                                      #$(this-package-input "mpfi") "/lib"))))
@@ -617,10 +627,13 @@ tropical varieties.")
                                           "topcom")))))))
           (add-after 'install-programs 'check-installed
             (lambda _
-              ;; An empty PATH catches commands the installed program
-              ;; would otherwise find in the build environment.
+              ;; An empty environment catches commands and libraries the
+              ;; installed program would otherwise find through the build
+              ;; environment.
               (invoke "env"
-                      "PATH="
+                      "-i"
+                      (string-append "HOME="
+                                     (getenv "HOME"))
                       (string-append #$output "/bin/M2")
                       "-q"
                       "--stop"
@@ -684,5 +697,8 @@ tropical varieties.")
 commutative algebra.  It computes Gröbner bases, free resolutions of modules
 over polynomial rings, Ext, Tor, local cohomology, and much more, and comes
 with a library of over 300 packages written in its own language.  This
-package includes an Emacs mode for running Macaulay2 sessions.")
-    (license license:gpl2+)))
+package includes an Emacs mode for running Macaulay2 sessions.  It does not
+include pre-built HTML or Info manuals; the @code{help} command renders the
+documentation, and runs its examples, on demand.")
+    ;; Macaulay2 is GPLv2+; the Emacs mode is GPLv3+.
+    (license (list license:gpl2+ license:gpl3+))))

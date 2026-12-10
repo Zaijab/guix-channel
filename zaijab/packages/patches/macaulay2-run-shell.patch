@@ -1,0 +1,80 @@
+Run shell commands with a configurable shell instead of system(3).
+
+system(3) always runs /bin/sh, which does not exist in the Guix build
+environment and on some systems.  Run 'run' commands with M2_SHELL instead,
+keeping the signal handling of system(3).  M2_SHELL defaults to /bin/sh.
+
+--- a/M2/Macaulay2/d/scclib.c
++++ b/M2/Macaulay2/d/scclib.c
+@@ -2,4 +2,8 @@
+
+ #include <dirent.h>
++#include <errno.h>
++#include <signal.h>
++#include <spawn.h>
++#include <sys/wait.h>
+
+ #include "expr-exports.h"
+@@ -854,7 +858,61 @@
+ }
+
++/* The shell used by 'run'.  system(3) always runs /bin/sh, which does not
++   exist on every system, so distributions can override this.  */
++#ifndef M2_SHELL
++#define M2_SHELL "/bin/sh"
++#endif
++
++extern char **environ;
++
++/* Like system(3), but run COMMAND with M2_SHELL.  */
++static int run_shell(char *command)
++{
++     static char sh[] = "sh", dash_c[] = "-c";
++     char *argv[] = { sh, dash_c, command, NULL };
++     struct sigaction ignore, saved_int, saved_quit;
++     sigset_t block, saved_mask, defaults;
++     posix_spawnattr_t attr;
++     pid_t pid;
++     int status, ret;
++
++     /* As system(3) does, ignore SIGINT and SIGQUIT and block SIGCHLD in
++        the parent while the command runs.  */
++     ignore.sa_handler = SIG_IGN;
++     ignore.sa_flags = 0;
++     sigemptyset(&ignore.sa_mask);
++     sigaction(SIGINT, &ignore, &saved_int);
++     sigaction(SIGQUIT, &ignore, &saved_quit);
++     sigemptyset(&block);
++     sigaddset(&block, SIGCHLD);
++     sigprocmask(SIG_BLOCK, &block, &saved_mask);
++
++     /* Restore the original signal mask and dispositions in the child.  */
++     sigemptyset(&defaults);
++     if (saved_int.sa_handler != SIG_IGN) sigaddset(&defaults, SIGINT);
++     if (saved_quit.sa_handler != SIG_IGN) sigaddset(&defaults, SIGQUIT);
++     posix_spawnattr_init(&attr);
++     posix_spawnattr_setsigmask(&attr, &saved_mask);
++     posix_spawnattr_setsigdefault(&attr, &defaults);
++     posix_spawnattr_setflags(&attr,
++                              POSIX_SPAWN_SETSIGDEF | POSIX_SPAWN_SETSIGMASK);
++     ret = posix_spawn(&pid, M2_SHELL, NULL, &attr, argv, environ);
++     posix_spawnattr_destroy(&attr);
++
++     if (ret == 0) {
++          while (waitpid(pid, &status, 0) == -1)
++               if (errno != EINTR) { status = -1; break; }
++          }
++     else status = 127 << 8;    /* as if the shell could not run */
++
++     sigaction(SIGINT, &saved_int, NULL);
++     sigaction(SIGQUIT, &saved_quit, NULL);
++     sigprocmask(SIG_SETMASK, &saved_mask, NULL);
++     return status;
++}
++
+ int system_run(M2_string command){
+      char *c = M2_tocharstar(command);
+-     int r = fix_status(system(c));
++     int r = fix_status(run_shell(c));
+      freemem(c);
+      return r;
