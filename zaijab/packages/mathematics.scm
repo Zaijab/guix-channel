@@ -440,6 +440,17 @@ tropical varieties.")
                                '("class" "cws" "nef" "poly"))))
                  '(4 5 6 11))))))))))
 
+;; The Emacs mode, a git submodule of the Macaulay2 repository.
+(define macaulay2-emacs-mode
+  (origin
+    (method git-fetch)
+    (uri (git-reference
+          (url "https://github.com/Macaulay2/M2-emacs")
+          (commit "aeac7105993337648eae572d2f8fbec3d4aeeaca")))
+    (file-name (git-file-name "M2-emacs" "1.26.11"))
+    (sha256
+     (base32 "0y0l4yiyjxxnvxqs22bwzi1dmfwrvhg79522hjk9gp69axq71w58"))))
+
 (define-public macaulay2
   (package
     (name "macaulay2")
@@ -507,17 +518,7 @@ tropical varieties.")
               (chdir "M2")))
           (add-after 'chdir 'unpack-emacs-mode
             (lambda _
-              (copy-recursively #$(origin
-                                    (method git-fetch)
-                                    (uri (git-reference
-                                          (url
-                                           "https://github.com/Macaulay2/M2-emacs")
-                                          (commit
-                                           "aeac7105993337648eae572d2f8fbec3d4aeeaca")))
-                                    (file-name (git-file-name "M2-emacs"
-                                                              version))
-                                    (sha256 (base32
-                                             "0y0l4yiyjxxnvxqs22bwzi1dmfwrvhg79522hjk9gp69axq71w58")))
+              (copy-recursively #$macaulay2-emacs-mode
                                 "Macaulay2/editors/emacs")
               ;; These are regenerated with the newly built M2.
               (with-directory-excursion "Macaulay2/editors/emacs"
