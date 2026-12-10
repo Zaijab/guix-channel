@@ -2,22 +2,33 @@ Run shell commands with a configurable shell instead of system(3).
 
 system(3) always runs /bin/sh, which does not exist in the Guix build
 environment and on some systems.  Run 'run' commands with M2_SHELL instead,
-keeping the signal handling of system(3).  M2_SHELL defaults to /bin/sh.
+keeping the semantics of glibc's system(3): SIGINT and SIGQUIT are ignored,
+with a lock and reference count for concurrent callers, SIGCHLD is blocked in
+the calling thread, and the command follows "--".  M2_SHELL defaults to
+/bin/sh, and Windows builds keep using system(3).
+
+Upstream status: not yet submitted.
 
 --- a/M2/Macaulay2/d/scclib.c
 +++ b/M2/Macaulay2/d/scclib.c
-@@ -2,4 +2,8 @@
+@@ -2,4 +2,11 @@
 
  #include <dirent.h>
++#ifndef _WIN32
 +#include <errno.h>
++#include <pthread.h>
 +#include <signal.h>
 +#include <spawn.h>
 +#include <sys/wait.h>
++#endif
 
  #include "expr-exports.h"
-@@ -854,7 +858,61 @@
+@@ -854,7 +861,80 @@
  }
 
++#ifdef _WIN32
++static int run_shell(char *command) { return system(command); }
++#else
 +/* The shell used by 'run'.  system(3) always runs /bin/sh, which does not
 +   exist on every system, so distributions can override this.  */
 +#ifndef M2_SHELL
@@ -26,32 +37,43 @@ keeping the signal handling of system(3).  M2_SHELL defaults to /bin/sh.
 +
 +extern char **environ;
 +
++/* Like glibc's system(3), SIGINT and SIGQUIT are ignored while any command
++   runs; the reference count makes this safe when several threads call
++   run_shell at once.  */
++static pthread_mutex_t run_shell_lock = PTHREAD_MUTEX_INITIALIZER;
++static int run_shell_refcount;
++static struct sigaction run_shell_intr, run_shell_quit;
++
 +/* Like system(3), but run COMMAND with M2_SHELL.  */
 +static int run_shell(char *command)
 +{
-+     static char sh[] = "sh", dash_c[] = "-c";
-+     char *argv[] = { sh, dash_c, command, NULL };
-+     struct sigaction ignore, saved_int, saved_quit;
++     static char sh[] = "sh", dash_c[] = "-c", dash_dash[] = "--";
++     char *argv[] = { sh, dash_c, dash_dash, command, NULL };
++     struct sigaction ignore;
 +     sigset_t block, saved_mask, defaults;
 +     posix_spawnattr_t attr;
 +     pid_t pid;
 +     int status, ret;
 +
-+     /* As system(3) does, ignore SIGINT and SIGQUIT and block SIGCHLD in
-+        the parent while the command runs.  */
 +     ignore.sa_handler = SIG_IGN;
 +     ignore.sa_flags = 0;
 +     sigemptyset(&ignore.sa_mask);
-+     sigaction(SIGINT, &ignore, &saved_int);
-+     sigaction(SIGQUIT, &ignore, &saved_quit);
++     pthread_mutex_lock(&run_shell_lock);
++     if (run_shell_refcount++ == 0) {
++          sigaction(SIGINT, &ignore, &run_shell_intr);
++          sigaction(SIGQUIT, &ignore, &run_shell_quit);
++          }
++     pthread_mutex_unlock(&run_shell_lock);
++
++     /* Block SIGCHLD in this thread while the command runs.  */
 +     sigemptyset(&block);
 +     sigaddset(&block, SIGCHLD);
-+     sigprocmask(SIG_BLOCK, &block, &saved_mask);
++     pthread_sigmask(SIG_BLOCK, &block, &saved_mask);
 +
 +     /* Restore the original signal mask and dispositions in the child.  */
 +     sigemptyset(&defaults);
-+     if (saved_int.sa_handler != SIG_IGN) sigaddset(&defaults, SIGINT);
-+     if (saved_quit.sa_handler != SIG_IGN) sigaddset(&defaults, SIGQUIT);
++     if (run_shell_intr.sa_handler != SIG_IGN) sigaddset(&defaults, SIGINT);
++     if (run_shell_quit.sa_handler != SIG_IGN) sigaddset(&defaults, SIGQUIT);
 +     posix_spawnattr_init(&attr);
 +     posix_spawnattr_setsigmask(&attr, &saved_mask);
 +     posix_spawnattr_setsigdefault(&attr, &defaults);
@@ -66,11 +88,16 @@ keeping the signal handling of system(3).  M2_SHELL defaults to /bin/sh.
 +          }
 +     else status = 127 << 8;    /* as if the shell could not run */
 +
-+     sigaction(SIGINT, &saved_int, NULL);
-+     sigaction(SIGQUIT, &saved_quit, NULL);
-+     sigprocmask(SIG_SETMASK, &saved_mask, NULL);
++     pthread_mutex_lock(&run_shell_lock);
++     if (--run_shell_refcount == 0) {
++          sigaction(SIGINT, &run_shell_intr, NULL);
++          sigaction(SIGQUIT, &run_shell_quit, NULL);
++          }
++     pthread_mutex_unlock(&run_shell_lock);
++     pthread_sigmask(SIG_SETMASK, &saved_mask, NULL);
 +     return status;
 +}
++#endif
 +
  int system_run(M2_string command){
       char *c = M2_tocharstar(command);

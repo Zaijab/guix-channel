@@ -56,7 +56,11 @@
     (description
      "Memtailor is a C++ library of special purpose memory allocators.  It
 offers an arena allocator, which allocates and frees memory in last-in
-first-out order, and a memory pool for many allocations of a fixed size.")
+first-out order much like the stack but without its size limit, and a memory
+pool for many allocations of a fixed size, such as the nodes of a linked list.
+Both are faster and more predictable than the general-purpose allocator, and
+the arena can free many allocations at once.  Memtailor is used by Mathic and
+Mathicgb.")
     (license license:bsd-3)))
 
 (define-public mathic
@@ -86,7 +90,9 @@ first-out order, and a memory pool for many allocations of a fixed size.")
      "Mathic is a C++ library of data structures designed for use in Gröbner
 basis computation.  It includes data structures for ordering S-pairs,
 performing divisor queries and ordering polynomial terms during polynomial
-reduction.")
+reduction.  The data structures are templates, so they work with the
+monomial, term and coefficient representations of the program using them.
+Mathic is used by Mathicgb and Macaulay2.")
     (license license:lgpl2.0+)))
 
 (define-public mathicgb
@@ -101,7 +107,11 @@ reduction.")
              (commit (string-append "v" version))))
        (file-name (git-file-name name version))
        (sha256
-        (base32 "0zb62qzbwci1f1ammchvvhhbj9w9jr14nbnvd5bf8ly3c40knxbm"))))
+        (base32 "0zb62qzbwci1f1ammchvvhhbj9w9jr14nbnvd5bf8ly3c40knxbm"))
+       (modules '((guix build utils)))
+       ;; Remove a PDF whose source is not distributed.
+       (snippet
+        #~(delete-file "doc/slides.pdf"))))
     (build-system cmake-build-system)
     (arguments
      (list
@@ -115,8 +125,11 @@ reduction.")
     (synopsis "Compute Gröbner bases and signature Gröbner bases")
     (description
      "Mathicgb is a library and a command-line program, @command{mgb}, for
-computing Gröbner bases and signature Gröbner bases of polynomial ideals.  It
-is built on the data structures of Mathic.")
+computing Gröbner bases and signature Gröbner bases of ideals in polynomial
+rings over prime fields.  It implements the Buchberger algorithm, a linear
+algebra (F4-style) variant of it and signature-based algorithms, and can run
+them on several threads.  It is built on the data structures of Mathic and is
+used by Macaulay2.")
     (license license:gpl2+)))
 
 (define-public frobby
@@ -165,9 +178,11 @@ formats of Macaulay2, Singular, CoCoA4, Monos and 4ti2.")
        (sha256
         (base32 "0w9r1dwkz2hyanl6di3i3nh3a0vc65v3x476lmikny4cd6f26bhz"))
        (modules '((guix build utils)))
-       ;; Regenerate the parser from yacc-parser.y.
+       ;; Regenerate the scanner and parser with flex and bison.
        (snippet
-        #~(delete-file "src/libmps/monomial/yacc-parser.c"))))
+        #~(for-each delete-file
+                    '("src/libmps/monomial/tokenizer.c"
+                      "src/libmps/monomial/yacc-parser.c")))))
     (build-system gnu-build-system)
     (arguments
      (list
@@ -178,8 +193,10 @@ formats of Macaulay2, Singular, CoCoA4, Monos and 4ti2.")
       #~(modify-phases %standard-phases
           (add-after 'unpack 'skip-failing-test
             (lambda _
-              ;; test_secsolve_integer fails intermittently, about once in
-              ;; 80 runs; the other secular equation tests still run.
+              ;; test_secsolve_integer failed once in a two-round build, but
+              ;; passed 80 standalone and parallel reruns; skip it so the
+              ;; build does not fail at random.  The other secular equation
+              ;; tests still run.
               (substitute* "src/tests/check_secsolve.c"
                 (("^ *tcase_add_test \\(tc_secular, test_secsolve_integer\\);")
                  ""))
@@ -194,9 +211,13 @@ formats of Macaulay2, Singular, CoCoA4, Monos and 4ti2.")
      "https://numpi.dm.unipi.it/scientific-computing-libraries/mpsolve/")
     (synopsis "Multiprecision polynomial solver")
     (description
-     "MPSolve is a C library and a command-line program for computing the
-roots of univariate polynomials and secular equations to arbitrary precision,
-using the Aberth iteration with guaranteed inclusion radii.")
+     "MPSolve (Multiprecision Polynomial Solver) is a C library and a
+command-line program for computing the roots of univariate polynomials and
+secular equations to arbitrary precision.  It uses the Aberth iteration and
+returns each root with a guaranteed inclusion radius, increasing the working
+precision only where it is needed.  Polynomials can be given by their
+coefficients, in the Chebyshev basis, or through user-defined evaluation
+routines.")
     (license license:gpl3+)))
 
 (define-public csdp
@@ -250,10 +271,13 @@ using the Aberth iteration with guaranteed inclusion radii.")
     (home-page "https://github.com/coin-or/Csdp")
     (synopsis "Semidefinite programming solver")
     (description
-     "CSDP is a C library and a command-line program for solving semidefinite
-programming problems with a predictor-corrector variant of the primal-dual
-interior point method.  It also includes a program for computing the Lovász
-theta number of a graph.")
+     "CSDP (C Semidefinite Programming) is a C library and a command-line
+program for solving semidefinite programming problems, which optimize a linear
+function over positive semidefinite matrices subject to linear constraints.
+It uses a predictor-corrector variant of the primal-dual interior point
+method, reads problems in the SDPA sparse format and can use several threads.
+It also includes a program for computing the Lovász theta number of a
+graph.")
     (license license:cpl1.0)))
 
 (define-public cohomcalg
@@ -305,11 +329,17 @@ theta number of a graph.")
     (synopsis "Compute sheaf cohomology of line bundles on toric varieties")
     (description
      "cohomCalg computes the dimensions of sheaf cohomology groups of
-holomorphic line bundles on toric varieties, using the algorithm of Blumenhagen,
-Jurke, Rahn and Roschy.")
-    ;; cohomCalg is GPLv3; the bundled, modified copy of PolyLib (which cannot
-    ;; be replaced by an unmodified PolyLib) is GPLv3+.
-    (license (list license:gpl3 license:gpl3+))))
+holomorphic line bundles on toric varieties, using the algorithm of
+Blumenhagen, Jurke, Rahn and Roschy.  The toric variety is given by its
+weight matrix and the Stanley-Reisner ideal, and the program reports the
+contributing monomials along with the cohomology dimensions.  These
+computations arise in string theory and in algebraic geometry.")
+    ;; cohomCalg is GPLv3.  It bundles a modified copy of PolyLib, which
+    ;; cannot be replaced by an unmodified PolyLib; most of its files are
+    ;; GPLv3+, but alpha.c, ehrhart.c, errormsg.c, matrix.c, polyhedron.c,
+    ;; polyparam.c, vector.c and polylib/types.h carry an older notice for
+    ;; GPL version 2 only.
+    (license (list license:gpl3 license:gpl3+ license:gpl2))))
 
 (define-public topcom
   (package
@@ -335,7 +365,7 @@ Jurke, Rahn and Roschy.")
             (substitute* "configure.ac"
               (("AC_SUBST\\(\\[AM_LDFLAGS\\].*")
                "")
-              (("^make -C external.*")
+              (("^ *make -C external.*")
                ""))
             (substitute* "Makefile.am"
               (("^EXTRA_DIST.*")
@@ -379,9 +409,12 @@ Jurke, Rahn and Roschy.")
     (home-page "https://www.wm.uni-bayreuth.de/de/team/rambau_joerg/TOPCOM/")
     (synopsis "Triangulations of point configurations and oriented matroids")
     (description
-     "TOPCOM is a collection of programs for computing triangulations of
-point configurations and oriented matroids, flips between them, and their
-regularity.")
+     "TOPCOM (Triangulations of Point Configurations and Oriented Matroids)
+is a collection of programs for computing triangulations of point
+configurations and oriented matroids.  It enumerates all triangulations or
+those connected by flips, counts them, can take symmetries into account,
+computes fine, regular and placing triangulations, and checks whether a
+triangulation is regular.")
     (license license:gpl2+)))
 
 (define-public gfan-0.8
@@ -422,8 +455,13 @@ regularity.")
     (inputs (list cddlib gmp tbb))
     (home-page "https://users-math.au.dk/jensen/software/gfan/gfan.html")
     (synopsis "Compute Gröbner fans and tropical varieties")
-    (description "Gfan is a software package for computing Gröbner fans and
-tropical varieties.")
+    (description
+     "Gfan is a collection of programs for computing Gröbner fans and
+tropical varieties of polynomial ideals.  The Gröbner fan of an ideal
+collects all of its reduced Gröbner bases in a polyhedral fan; Gfan
+enumerates them, computes Gröbner walks, and computes tropical bases,
+tropical prevarieties and tropical varieties, as well as general operations
+on polyhedral cones and fans.")
     ;; LICENSE: "GNU GENERAL PUBLIC LICENSE" version 2 or any later version.
     (license license:gpl2+)))
 
@@ -512,6 +550,14 @@ tropical varieties.")
               "--disable-documentation"
               ;; There is no /etc/os-release in the build environment.
               "--with-issue=Guix"
+              ;; The default test limits depend on the build machine's
+              ;; number of cores.
+              "ULIMIT_T=no"
+              "ULIMIT_V=no"
+              ;; Boost.Stacktrace runs addr2line for backtraces at run time.
+              (string-append "ADDR2LINE="
+                             #$(file-append (this-package-input "binutils")
+                                            "/bin/addr2line"))
               (string-append "--with-boost-libdir="
                              #$(this-package-input "boost") "/lib")
               (string-append "CPPFLAGS=-I"
@@ -519,11 +565,9 @@ tropical varieties.")
       #:make-flags
       #~(list (string-append "SHELL="
                              #$(file-append bash-minimal "/bin/sh"))
-              ;; Do not set per-test resource limits with ulimit; tests run
-              ;; in parallel and the defaults are too low for slow machines.
-              ;; The same settings as Debian.
-              "ArgumentMode=defaultMode - SetUlimit"
-              "TLIMIT=unlimited")
+              ;; Do not let Macaulay2 set its own resource limits when it
+              ;; runs package tests, for the same reason.
+              "ArgumentMode=defaultMode - SetUlimit")
       #:phases
       #~(modify-phases %standard-phases
           (add-after 'set-paths 'hide-gfortran-c++-headers
@@ -553,13 +597,7 @@ tropical varieties.")
           ;; each substitution below is followed by a check.
           (add-after 'chdir 'patch-shell
             (lambda* (#:key inputs #:allow-other-keys)
-              (let ((sh (search-input-file inputs "bin/sh"))
-                    (dirname (search-input-file inputs "bin/dirname")))
-                ;; The bin/M2 wrapper script runs dirname.
-                (substitute* "Macaulay2/bin/M2.in"
-                  (("`dirname ")
-                   (string-append "`" dirname " ")))
-                (invoke "grep" "-q" dirname "Macaulay2/bin/M2.in")
+              (let ((sh (search-input-file inputs "bin/sh")))
                 ;; Used by openIn "!command" and friends.
                 (substitute* "Macaulay2/d/stdio.d"
                   (("\"/bin/sh\",\"-c\"")
@@ -611,6 +649,16 @@ tropical varieties.")
               (setenv "LD_LIBRARY_PATH"
                       (string-append #$(this-package-input "mpfr") "/lib:"
                                      #$(this-package-input "mpfi") "/lib"))))
+          (add-after 'install 'replace-wrapper-script
+            (lambda _
+              ;; bin/M2 is a script that prepends the empty
+              ;; lib/Macaulay2/lib directory to LD_LIBRARY_PATH, leaving an
+              ;; empty entry, which means the current directory, when
+              ;; LD_LIBRARY_PATH is unset.  M2-binary finds its installation
+              ;; prefix on its own.
+              (with-directory-excursion (string-append #$output "/bin")
+                (delete-file "M2")
+                (symlink "M2-binary" "M2"))))
           ;; This runs after 'strip and 'validate-runpath, which would
           ;; otherwise process the linked binaries of other packages.
           (add-after 'validate-runpath 'install-programs
@@ -641,20 +689,23 @@ tropical varieties.")
                                           "palp"
                                           "topcom")))))))
           (add-after 'install-programs 'check-installed
-            (lambda _
+            (lambda* (#:key tests? #:allow-other-keys)
               ;; An empty environment catches commands and libraries the
               ;; installed program would otherwise find through the build
-              ;; environment.
-              (invoke "env"
-                      "-i"
-                      (string-append "HOME="
-                                     (getenv "HOME"))
-                      (string-append #$output "/bin/M2")
-                      "-q"
-                      "--stop"
-                      "-e"
-                      (string-append "R = QQ[x,y,z]; "
-                       "assert(rank (res coker vars R)_3 == 1); " "exit 0")))))))
+              ;; environment.  findProgram runs gfan through the link in
+              ;; libexec/Macaulay2/bin, using the patched 'run'.
+              (when tests?
+                (invoke "env"
+                        "-i"
+                        (string-append "HOME="
+                                       (getenv "HOME"))
+                        (string-append #$output "/bin/M2")
+                        "-q"
+                        "--stop"
+                        "-e"
+                        (string-append "R = QQ[x,y,z]; "
+                         "assert(rank (res coker vars R)_3 == 1); "
+                         "findProgram(\"gfan\", \"gfan _version\"); " "exit 0"))))))))
     (native-inputs (list autoconf
                          automake
                          bison
@@ -669,8 +720,8 @@ tropical varieties.")
                   bash-minimal
                   boost
                   cddlib
+                  binutils
                   cohomcalg
-                  coreutils-minimal
                   csdp
                   eigen
                   fflas-ffpack
