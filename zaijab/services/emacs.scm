@@ -2566,9 +2566,16 @@ END is the start of the line with :END: on it."
 			(add-hook 'eat-mode-hook
 				  (function zaijab/eat-defer-resize-during-minibuffer))
 
-			;; :hook
-			#;(eshell-load . (function eat-eshell-mode))
-			#;(eshell-load . (function eat-eshell-visual-command-mode)))))))
+			;; ob-eshell loads Eshell before this runs, so eshell-load-hook has already fired.
+			(with-eval-after-load 'eshell
+			  (eat-eshell-mode 1)
+			  (eat-eshell-visual-command-mode 1)
+			) ; with-eval-after-load
+		       ) ; use-package eat
+		      ) ; init list
+	    ) ; init
+   ) ; home-emacs-configuration
+) ; define shell-configuration
 
 					; TODO - Add GPASTE.el to make this work better with copy and paste in Librewolf
 					; TODO - Use simulation keys for copy and paste
