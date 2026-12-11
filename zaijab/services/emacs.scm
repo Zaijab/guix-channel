@@ -2949,6 +2949,7 @@ timeout, i.e. Emacs waiting rather than prompting the user."
 	   (advice-add 'battery-update-handler :after (function zaijab/tab-bar-refresh-global))
 	   (advice-add 'org-timer-update-mode-line :after (function zaijab/tab-bar-refresh-global))
 	   (advice-add 'org-timer-set-mode-line :after (function zaijab/tab-bar-refresh-global))
+	   (setq org-clock-sound "/home/zjabbar/code/guix-channel/zaijab/files/timer.wav")
 	   
 	   
 	   (defvar zaijab/tab-bar-tab-width 16 
