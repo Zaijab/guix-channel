@@ -27,7 +27,7 @@
     (uri (codex-release-uri "codex-code-mode-host"))
     (file-name (string-append "codex-code-mode-host-" %codex-version ".tar.gz"))
     (sha256
-     (base32 "0x0ys4ikdxvcz2qyl8qrsidj64h5h8hrwsl5c6mpqbpp6q7k3pcw"))))
+     (base32 "0ddinqg22z8k6vrgv3kapyxj2k1dnhidap14hnlq7fss74n76yxv"))))
 
 (define-public codex-with-code-mode
   (package
