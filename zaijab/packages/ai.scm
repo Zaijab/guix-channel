@@ -39,7 +39,7 @@
        (uri (codex-release-uri "codex"))
        (file-name (string-append "codex-" %codex-version ".tar.gz"))
        (sha256
-        (base32 "18dcakdfdmpqw63dvl3w4vdsmmxi2pga7m7pskj2ri790hr4097p"))))
+        (base32 "1malw404kdhhzad15ihrvr5bkjszkjdpjr5slqm7md43zz1ya103"))))
     (build-system binary-build-system)
     (arguments
      (list
