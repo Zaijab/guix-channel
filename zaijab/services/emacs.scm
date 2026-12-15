@@ -2601,14 +2601,62 @@ END is the start of the line with :END: on it."
 						      (lambda () (interactive)
 							      (start-process-shell-command "" nil "xset dpms force off"))))
 			(setq exwm-manage-force-tiling nil)
-			(defun my/tabspace-kill-current-buffer () (interactive)
-			  (let ((buffer-list (cl-remove-if (lambda (buf) (string-match-p (regexp-quote "*Minibuf-") (buffer-name buf))) (tabspaces--buffer-list))))
-			    (cond
-			     ((and (string-match-p (regexp-quote "*scratch*") (buffer-name)) (< 1 (length buffer-list))) (tabspaces-switch-to-buffer (cadr buffer-list)))
-			     ((and (not (string-match-p (regexp-quote "*scratch*") (buffer-name))) (< 1 (length buffer-list))) (kill-current-buffer))
-			     ((and (string-match-p (regexp-quote "*scratch*") (buffer-name)) (= 1 (length buffer-list))) (set-buffer-modified-p nil) (erase-buffer))
-			     ((and (not (string-match-p (regexp-quote "*scratch*") (buffer-name))) (= 1 (length buffer-list))) (let ((buf (current-buffer))) (scratch-buffer) (kill-buffer buf))))))
 
+			;; (defun my/tabspace-kill-current-buffer () (interactive)
+			;;   (let ((buffer-list (cl-remove-if (lambda (buf) (string-match-p (regexp-quote "*Minibuf-") (buffer-name buf))) (tabspaces--buffer-list))))
+			;;     (cond
+			;;      ((and (string-match-p (regexp-quote "*scratch*") (buffer-name)) (< 1 (length buffer-list))) (tabspaces-switch-to-buffer (cadr buffer-list)))
+			;;      ((and (not (string-match-p (regexp-quote "*scratch*") (buffer-name))) (< 1 (length buffer-list))) (kill-current-buffer))
+			;;      ((and (string-match-p (regexp-quote "*scratch*") (buffer-name)) (= 1 (length buffer-list))) (set-buffer-modified-p nil) (erase-buffer))
+			;;      ((and (not (string-match-p (regexp-quote "*scratch*") (buffer-name))) (= 1 (length buffer-list))) (let ((buf (current-buffer))) (scratch-buffer) (kill-buffer buf))))))
+
+			(defvar-local my/tabspace-close-window nil)
+			
+			(defun my/tabspace-close-candidates ()
+			  (seq-remove
+			   (lambda (buffer)
+			     (or (equal (buffer-name buffer) "*scratch*")
+				 (with-current-buffer buffer
+						      (bound-and-true-p emms-playlist-buffer-p))))
+			   (consult--buffer-query
+			    :predicate (function tabspaces--local-buffer-p)
+			    :sort 'visibility)))
+
+			(defun my/tabspace-show-next-before-kill ()
+			  (let ((closing (current-buffer))
+				(window my/tabspace-close-window))
+			    (when (and (window-live-p window)
+				       (eq (window-buffer window) closing)
+				       (not (window-dedicated-p window)))
+			      (with-selected-window window
+						    (set-window-buffer
+						     window
+						     (or (car (remq closing (my/tabspace-close-candidates)))
+							 (get-buffer-create "*scratch*")))))))
+			
+			(defun my/tabspace-kill-current-buffer ()
+			  (interactive)
+			  (let* ((window (selected-window))
+				 (buffer (window-buffer window))
+				 (candidates (my/tabspace-close-candidates))
+				 (exwm (derived-mode-p 'exwm-mode)))
+			    (if (memq buffer candidates)
+				(progn
+				 (setq my/tabspace-close-window window)
+				 (add-hook 'kill-buffer-hook
+					   (function my/tabspace-show-next-before-kill) nil t)
+				 (unwind-protect
+				  (kill-buffer buffer)
+				  (when (and (buffer-live-p buffer) (not exwm))
+				    (with-current-buffer buffer
+							 (remove-hook 'kill-buffer-hook
+								      (function my/tabspace-show-next-before-kill) t)
+							 (setq my/tabspace-close-window nil)))))
+				;; Scratch, EMMS, or a buffer outside the workspace list.
+				(let ((next (or (car candidates) (get-buffer-create "*scratch*"))))
+				  (unless (eq next buffer)
+				    (set-window-buffer window next))))))
+			
 			(global-set-key (kbd "s-q") (function my/tabspace-kill-current-buffer))
 
 
