@@ -582,7 +582,7 @@ See `consult-grep' for details."
 		   emacs-agent-shell
 		   ((options->transformation
 		     '((with-source
-			. "claude-code@2.1.354=https://storage.googleapis.com/claude-code-dist-86c565f3-f756-42ad-8dfa-d59b1c096819/claude-code-releases/2.1.354/linux-x64/claude"
+			. "claude-code@2.1.354=https://github.com/anthropics/claude-code/releases/download/v2.1.354/claude-linux-x64.tar.gz"
 			) ; with-source
 		       ) ; options
 		     ) ; options->transformation
