@@ -2554,6 +2554,15 @@ END is the start of the line with :END: on it."
 					       (max 0 (- (floor (window-screen-lines))
 							 (cdr (eat-term-size eat-terminal)))))))))))
 			(advice-add 'eat--synchronize-scroll :override (function zaijab/eat--synchronize-scroll))
+			;; Eat reads the lone row in CSI row H as a column.
+			(defun zaijab/eat-goto-single-param (args)
+			  "Treat a lone CSI H parameter in ARGS as the row."
+			  (if (and (cadr args) (null (car args)))
+			      (list (cadr args) nil)
+			    args
+			  ) ; if
+			) ; defun zaijab/eat-goto-single-param
+			(advice-add 'eat--t-goto :filter-args (function zaijab/eat-goto-single-param))
 			(defun zaijab/eat-size-unless-minibuffer-active (process windows)
 			  "Do not resize Eat's PTY while a minibuffer is active."
 			  (unless (active-minibuffer-window)
